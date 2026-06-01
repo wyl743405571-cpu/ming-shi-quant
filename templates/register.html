@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}注册 - 明势量化{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5 col-lg-4">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="card-title text-center mb-1" style="font-size:20px;">注册明势量化</h3>
+                <p style="text-align:center; color:var(--text-muted); font-size:13px; margin-bottom:24px;">免费试用30天，查看选股信号和模拟盘</p>
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">用户名</label>
+                        <input type="text" name="username" class="form-control" placeholder="请输入用户名" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">密码</label>
+                        <input type="password" name="password" class="form-control" placeholder="至少6位" required minlength="6">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">邮箱</label>
+                        <input type="email" name="email" class="form-control" placeholder="your@email.com" required>
+                        <div class="form-text">用于接收试用提醒和策略更新通知</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="d-flex align-items-center gap-2" style="font-size:12px;color:var(--text-muted);cursor:pointer;">
+                            <input type="checkbox" name="agree" checked style="accent-color:var(--gold);">
+                            我已阅读并同意 <a href="#" onclick="showAgreement();return false;" style="color:var(--gold);">《用户协议》</a>
+                        </label>
+                        <div id="agreement_box" style="display:none;background:var(--bg-primary);border-radius:6px;padding:12px;font-size:11px;color:var(--text-muted);line-height:1.6;margin-top:4px;max-height:180px;overflow-y:auto;">
+                            <strong>用户协议</strong><br><br>
+                            1. 本站为信息工具服务平台，提供量化策略信号展示和回测数据查询服务。<br>
+                            2. 所有回测数据基于历史行情，不构成投资建议，不代表未来收益。<br>
+                            3. 用户根据本平台信息做出的投资决策，盈亏自负。<br>
+                            4. 用户注册即表示同意以上条款。<br>
+                            5. 本站保留对本协议的解释权和修改权。
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-gold w-100 py-2">注册并激活试用</button>
+                    {% if error %}<div style="margin-top:8px; font-size:12px; color:var(--red-up); text-align:center;">{{ error }}</div>{% endif %}
+                </form>
+                <div class="text-center mt-3">
+                    <span style="color:var(--text-muted); font-size:13px;">已有账号？</span>
+                    <a href="{{ url_for('login') }}" style="font-size:13px;">立即登录</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showAgreement() {
+    var box = document.getElementById('agreement_box');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    if (box.style.display === 'block') {
+        setTimeout(function(){ box.style.display = 'none'; }, 8000);
+    }
+}
+</script>
+{% endblock %}

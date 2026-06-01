@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}反馈管理 - 明势量化{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 style="font-size:18px; margin:0;">📬 反馈管理</h3>
+</div>
+
+<!-- 待处理 -->
+<div class="card mb-4" style="border-left:3px solid var(--gold);">
+    <div class="card-body p-0">
+        <div style="padding:12px 16px; border-bottom:0.5px solid var(--border-color);">
+            <span style="font-weight:600; font-size:14px;">⏳ 待处理（{{ pending|length }}）</span>
+        </div>
+        {% if pending %}
+        {% for fb in pending %}
+        <div style="padding:12px 16px; border-bottom:0.5px solid var(--border-color);">
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                <span style="font-size:12px; font-weight:500;">{{ fb.username or '匿名' }}</span>
+                <span style="font-size:11px; color:var(--text-muted);">{{ fb.created_at[:16] }}</span>
+            </div>
+            <div style="font-size:13px; color:var(--text-primary); margin-bottom:6px;">{{ fb.content }}</div>
+            {% if fb.contact %}
+            <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">📞 {{ fb.contact }}</div>
+            {% endif %}
+            {% if fb.ai_suggestion and fb.status == 'analyzed' %}
+            <div style="background:var(--bg-primary); border-radius:6px; padding:8px; font-size:12px; color:var(--gold); margin-bottom:8px;">
+                💡 AI建议：{{ fb.ai_suggestion }}
+            </div>
+            {% endif %}
+            <form method="POST" style="display:flex; gap:6px;">
+                <input type="hidden" name="id" value="{{ fb.id }}">
+                <input type="text" name="reply" class="form-control" placeholder="写回复..." style="font-size:12px; padding:6px 10px; flex:1;">
+                <button type="submit" class="btn btn-gold btn-sm" style="font-size:11px;">回复</button>
+            </form>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">暂无待处理反馈</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 已回复 -->
+<div class="card">
+    <div class="card-body p-0">
+        <div style="padding:12px 16px; border-bottom:0.5px solid var(--border-color);">
+            <span style="font-weight:600; font-size:14px;">✅ 已回复（{{ replied|length }}）</span>
+        </div>
+        {% if replied %}
+        {% for fb in replied %}
+        <div style="padding:12px 16px; border-bottom:0.5px solid var(--border-color);">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                <span style="font-size:12px; font-weight:500;">{{ fb.username or '匿名' }}</span>
+                <span style="font-size:11px; color:var(--text-muted);">{{ fb.created_at[:16] }}</span>
+            </div>
+            <div style="font-size:13px; color:var(--text-primary); margin-bottom:4px;">Q: {{ fb.content }}</div>
+            <div style="font-size:12px; color:var(--green-down);">A: {{ fb.admin_reply or fb.ai_suggestion }}</div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">暂无已回复反馈</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

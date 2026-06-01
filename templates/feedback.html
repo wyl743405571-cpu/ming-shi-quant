@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}建议反馈 - 明势量化{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body">
+                <h3 class="card-title" style="font-size:18px; margin-bottom:16px;">💬 建议反馈</h3>
+                <p style="font-size:13px; color:var(--text-muted); margin-bottom:20px;">
+                    有什么功能想要？遇到什么问题？或者单纯想聊聊？直接告诉我，我会认真看每一条反馈。
+                </p>
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">你的想法 <span style="color:var(--red-up);">*</span></label>
+                        <textarea name="content" class="form-control" rows="5" placeholder="描述你想要的功能、遇到的 Bug、或者任何建议..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">联系方式（选填）</label>
+                        <input type="text" name="contact" class="form-control" placeholder="微信 / 邮箱 / 手机号，方便我回复你">
+                        <div class="form-text">填了的话，功能上线后我会通知你。</div>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-gold">提交反馈</button>
+                        {% if success %}
+                        <span style="color:var(--green-down); font-size:13px; margin-left:12px;">
+                            ✅ 感谢你的反馈，我会认真处理
+                            {% if reply and is_auto %}<span style="color:var(--text-muted); font-size:11px;">（自动回复）</span>{% endif %}
+                        </span>
+                        {% endif %}
+                        {% if error %}<span style="color:var(--red-up); font-size:13px; margin-left:12px;">{{ error }}</span>{% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {% if session.user_id and feedbacks %}
+        <div class="card mt-3">
+            <div class="card-body p-0">
+                <div style="padding:12px 16px; border-bottom:0.5px solid var(--border-color);">
+                    <span style="font-weight:500; font-size:14px;">📜 我的反馈记录</span>
+                </div>
+                {% for fb in feedbacks %}
+                <div style="padding:10px 16px; border-bottom:0.5px solid var(--border-color); font-size:12px; line-height:1.6;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                        <span style="color:var(--text-muted);">{{ fb.created_at[:16] }}</span>
+                        <span>
+                            {% if fb.status == 'replied' %}
+                            <span class="badge" style="background:#00cc0022; color:var(--green-down); font-size:10px;">已回复</span>
+                            {% elif fb.status == 'analyzed' %}
+                            <span class="badge" style="background:#ffd70022; color:var(--gold); font-size:10px;">待回复</span>
+                            {% else %}
+                            <span class="badge" style="background:#333; color:var(--text-muted); font-size:10px;">新</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div style="color:var(--text-primary);">Q: {{ fb.content }}</div>
+                    {% if fb.admin_reply %}
+                    <div style="color:var(--green-down); margin-top:4px;">A: {{ fb.admin_reply }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

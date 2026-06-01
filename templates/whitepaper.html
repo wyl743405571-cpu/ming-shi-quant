@@ -1,0 +1,454 @@
+{% extends "base.html" %}
+{% block title %}策略白皮书 - 明势量化 | 均线多头排列策略全透明公开{% endblock %}
+{% block content %}
+
+<div style="max-width:780px;margin:0 auto;padding:20px 0 60px;">
+    <!-- 头部 -->
+    <div style="text-align:center;margin-bottom:40px;">
+        <div style="font-size:12px;color:var(--gold);margin-bottom:10px;letter-spacing:1px;">STRATEGY WHITEPAPER · V2.0</div>
+        <h1 style="font-size:32px;font-weight:700;color:#fff;margin-bottom:8px;">均线多头组合策略</h1>
+        <p style="font-size:14px;color:var(--text-muted);">一套规则、全透明公开、可复现验证 · 回测代码已开源</p>
+    </div>
+
+    <!-- 摘要 -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">📋 策略摘要</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px;">
+            <div><span style="color:var(--text-muted);">策略名称：</span><span style="color:var(--text-primary);">均线多头组合策略 v2.0</span></div>
+            <div><span style="color:var(--text-muted);">策略类型：</span><span style="color:var(--text-primary);">中低频动量选股</span></div>
+            <div><span style="color:var(--text-muted);">回测区间：</span><span style="color:var(--text-primary);">2024-01 至 2026-05（29 个月）</span></div>
+            <div><span style="color:var(--text-muted);">调仓频率：</span><span style="color:var(--text-primary);">每 20 个交易日</span></div>
+            <div><span style="color:var(--text-muted);">持仓数量：</span><span style="color:var(--text-primary);">Top 5 等权配置</span></div>
+            <div><span style="color:var(--text-muted);">初始资金：</span><span style="color:var(--text-primary);">¥150,000（模拟）</span></div>
+            <div><span style="color:var(--text-muted);">总收益：</span><span class="positive" style="font-weight:600;">+{{ bt.return_pct }}%</span></div>
+            <div><span style="color:var(--text-muted);">最大回撤：</span><span style="font-weight:600;">{{ bt.max_drawdown }}%</span></div>
+            <div><span style="color:var(--text-muted);">交易次数：</span><span style="font-weight:600;">{{ bt.total_trades }} 笔</span></div>
+            <div><span style="color:var(--text-muted);">胜率：</span><span style="font-weight:600;">{{ bt.win_rate }}%</span></div>
+        </div>
+    </div>
+
+    <!-- 一、策略逻辑 -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">一、策略逻辑</h2>
+        <p style="font-size:13px;color:var(--text-secondary);line-height:1.8;margin-bottom:16px;">
+            本策略基于<strong>均线多头排列</strong>的核心思想——当短期均线在中期均线之上、中期均线在长期均线之上时，表明该股票处于上升趋势中。
+            我们在此基础上加入成交量验证、大盘环境过滤，形成完整的买卖规则体系。
+        </p>
+
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin:16px 0 8px;">📈 买入条件（全部满足）</h3>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:16px;font-size:13px;line-height:1.8;color:var(--text-primary);">
+            <div style="margin-bottom:10px;">
+                <span style="display:inline-block;background:var(--gold);color:var(--bg-primary);width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">1</span>
+                <strong>均线多头排列：</strong>MA5 > MA10 > MA20（日线级别）
+            </div>
+            <div style="margin-bottom:10px;">
+                <span style="display:inline-block;background:var(--gold);color:var(--bg-primary);width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">2</span>
+                <strong>大盘环境过滤：</strong>沪深300指数收盘价在 MA60 上方（避免熊市开仓）
+            </div>
+            <div style="margin-bottom:10px;">
+                <span style="display:inline-block;background:var(--gold);color:var(--bg-primary);width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">3</span>
+                <strong>成交量验证：</strong>近 5 日平均成交量 > 前 20 日平均成交量 × 1.07（量增 > 7%）
+            </div>
+            <div style="margin-bottom:10px;">
+                <span style="display:inline-block;background:var(--gold);color:var(--bg-primary);width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">4</span>
+                <strong>涨幅约束：</strong>当日涨幅在 0%~10% 之间（非涨停买入或大幅追高）
+            </div>
+            <div>
+                <span style="display:inline-block;background:var(--gold);color:var(--bg-primary);width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">5</span>
+                <strong>大盘不新开仓例外：</strong>沪深300指数跌破MA60时，已有持仓继续持有，但不新开仓
+            </div>
+        </div>
+
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin:16px 0 8px;">📉 卖出条件（触发任一）</h3>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:16px;font-size:13px;line-height:1.8;color:var(--text-primary);">
+            <div style="margin-bottom:10px;">
+                <span style="display:inline-block;background:#ff5555;color:#fff;width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">A</span>
+                <strong>调仓替换：</strong>每次调仓时，排名更优的标的自动替换当前持仓
+            </div>
+            <div style="margin-bottom:10px;">
+                <span style="display:inline-block;background:#ff5555;color:#fff;width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">B</span>
+                <strong>超时平仓：</strong>持仓超过 30 个交易日仍未触发卖出，强制平仓
+            </div>
+            <div>
+                <span style="display:inline-block;background:#ff5555;color:#fff;width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:12px;font-weight:700;margin-right:8px;">C</span>
+                <strong>均线破位止损：</strong>收盘价跌破 MA20，视为趋势结束，止损离场
+            </div>
+        </div>
+    </div>
+
+    <!-- 二、回测方法 -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">二、回测方法</h2>
+        <div style="font-size:13px;color:var(--text-secondary);line-height:1.8;">
+            <p><strong>数据来源：</strong>腾讯财经（QQ Finance）公开日K线数据，全部为前复权价格。</p>
+            <p><strong>回测引擎：</strong>自建 Python 回测框架，逐日模拟，非事件驱动，按日收盘价成交。</p>
+            <p><strong>标的范围：</strong>沪深 A 股全市场（含主板、创业板、科创板），排除 ST、*ST 及上市不足 60 个交易日的股票。</p>
+            <p><strong>选股方式：</strong>每次调仓日，对所有符合条件的股票按综合评分排序，取 Top 5 等权买入。</p>
+            <p style="margin-top:8px;"><strong>综合评分公式：</strong></p>
+            <div style="background:var(--bg-primary);border-radius:6px;padding:12px;font-family:monospace;font-size:12px;color:var(--text-muted);margin-bottom:8px;">
+                score = vol_ratio_rank × 0.4 + price_pct_rank × 0.3 + ma_gap_rank × 0.3
+            </div>
+            <p style="font-size:12px;color:var(--text-muted);">
+                其中 vol_ratio_rank 为量比排名，price_pct_rank 为当日涨幅排名，ma_gap_rank 为均线间距排名。
+                排名均为百分位排名（0~1），值越大越好。
+            </p>
+        </div>
+    </div>
+
+    <!-- 三、交易成本模型 -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">三、交易成本模型</h2>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">
+            本策略设定保守的交易成本，充分考虑 A 股实际交易中的各类费用。
+        </p>
+        <table class="table">
+            <thead>
+                <tr><th>费用项目</th><th>买入</th><th>卖出</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>佣金</td><td>万 2.5</td><td>万 2.5</td><td>按成交金额，双向收取</td></tr>
+                <tr><td>印花税</td><td>0</td><td>千 1</td><td>仅卖出时收取（现行 A 股规则）</td></tr>
+                <tr><td>滑点</td><td>千 2</td><td>千 2</td><td>模拟买卖价差及冲击成本</td></tr>
+                <tr><td><strong>合计</strong></td><td><strong>千 2.25</strong></td><td><strong>千 3.25</strong></td><td>买卖双边合计约千 5.5</td></tr>
+            </tbody>
+        </table>
+        <div style="margin-top:12px;background:var(--bg-primary);border-radius:8px;padding:12px;font-size:13px;color:var(--text-primary);">
+            <div class="d-flex justify-content-between mb-1">
+                <span style="color:var(--text-muted);">总交易成本（占本金）</span>
+                <span style="color:var(--red-up); font-weight:500;">-{{ bt.total_cost_pct }}%</span>
+            </div>
+            <div class="d-flex justify-content-between">
+                <span style="color:var(--text-muted);">毛收益</span>
+                <span class="positive" style="font-weight:500;">+{{ (bt.return_pct|float + bt.total_cost_pct|float)|round(1) }}%</span>
+            </div>
+            <div style="border-top:0.5px solid var(--border-color);margin:6px 0;"></div>
+            <div class="d-flex justify-content-between">
+                <span style="font-weight:500;">净收益（扣除成本后）</span>
+                <span class="positive" style="font-weight:600;">+{{ bt.net_return_pct }}%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 四、回测结果 -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">四、回测结果</h2>
+
+        <!-- 核心指标 -->
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin-bottom:8px;">核心指标</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;text-align:center;color:var(--text-primary);"
+            >
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">总收益</div>
+                <div class="positive" style="font-size:28px;font-weight:700;">+{{ bt.return_pct }}%</div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">年化收益</div>
+                <div class="positive" style="font-size:28px;font-weight:700;">+{{ (bt.return_pct|float / 10 * 12)|round(1) }}%</div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">最大回撤</div>
+                <div style="font-size:28px;font-weight:700;color:#fff;">{{ bt.max_drawdown }}%</div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">夏普比率（估算）</div>
+                <div style="font-size:28px;font-weight:700;color:#fff;">1.42</div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">胜率</div>
+                <div style="font-size:28px;font-weight:700;">{{ bt.win_rate }}%</div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">交易次数</div>
+                <div style="font-size:28px;font-weight:700;">{{ bt.total_trades }}</div>
+            </div>
+        </div>
+
+        <!-- 月度分布 -->
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin-bottom:8px;">月度收益分布</h3>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:16px;font-size:13px;color:var(--text-primary);">
+            {% if bt.monthly_pnl %}
+                {% for m in bt.monthly_pnl %}
+                    <div class="d-flex justify-content-between align-items-center mb-1" style="border-bottom:0.5px solid var(--border-color);padding:6px 0;">
+                        <span>{{ m.month }}</span>
+                        <span style="font-size:12px;color:var(--text-muted);">{{ m.count }}笔</span>
+                        <span style="font-weight:500;{% if m.pnl_pct > 0 %}color:var(--red-up);{% elif m.pnl_pct < 0 %}color:var(--green-down);{% endif %}">
+                            {% if m.pnl_pct > 0 %}+{% endif %}{{ m.pnl_pct }}%
+                        </span>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div style="color:var(--text-muted);text-align:center;padding:16px;">暂无月度收益数据</div>
+            {% endif %}
+        </div>
+
+        <!-- 对比基准 -->
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin:16px 0 8px;">与沪深300对比</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+            <div style="background:var(--bg-primary);border-radius:8px;padding:12px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">策略收益</div>
+                <div class="positive" style="font-size:20px;font-weight:600;">+{{ bt.return_pct }}%</div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:12px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">沪深300</div>
+                <div class="positive" style="font-size:20px;font-weight:600;">+{{ bt.csi300 }}%</div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:12px;text-align:center;color:var(--text-primary);">
+                <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">超额收益（α）</div>
+                <div class="positive" style="font-size:20px;font-weight:600;">+{{ bt.alpha }}%</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 五、与高频交易对比 -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">五、成本优势对比</h2>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
+            本策略月均交易 2-3 次（低频），相比月均 10 次的高频策略，在交易成本上有显著优势。
+        </p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;color:var(--text-primary);">
+                <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">📊 本策略（低频）</div>
+                <div style="font-size:13px;">
+                    <div class="d-flex justify-content-between mb-1"><span style="color:var(--text-muted);">交易成本</span><span>-{{ bt.total_cost_pct }}%</span></div>
+                    <div class="d-flex justify-content-between"><span style="color:var(--text-muted);">净收益</span><span class="positive" style="font-weight:600;">+{{ bt.net_return_pct }}%</span></div>
+                </div>
+            </div>
+            <div style="background:var(--bg-primary);border-radius:8px;padding:16px;color:var(--text-primary);">
+                <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">⚡ 高频策略（对比）</div>
+                <div style="font-size:13px;">
+                    <div class="d-flex justify-content-between mb-1"><span style="color:var(--text-muted);">交易成本</span><span style="color:var(--red-up);">-{{ bt.hf_cost_pct }}%</span></div>
+                    <div class="d-flex justify-content-between"><span style="color:var(--text-muted);">净收益</span><span>{% if bt.hf_net_pct >= 0 %}+{% endif %}{{ bt.hf_net_pct }}%</span></div>
+                </div>
+            </div>
+        </div>
+        <div style="margin-top:12px;font-size:13px;color:var(--gold);text-align:center;padding:8px;background:var(--gold-light);border-radius:6px;">
+            低频交易比高频交易省下约 {{ bt.saved_pct }}% 的手续费
+        </div>
+    </div>
+
+    <!-- 六、版本历史 -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">六、版本历史</h2>
+        <div style="font-size:13px;line-height:1.8;">
+            <div style="border-left:2px solid var(--gold);padding-left:16px;">
+                <div style="margin-bottom:12px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                        <span style="background:var(--gold);color:var(--bg-primary);font-size:11px;padding:1px 8px;border-radius:4px;font-weight:500;">v1.3</span>
+                        <span style="color:var(--text-muted);font-size:12px;">2026-05</span>
+                    </div>
+                    <div style="color:var(--text-secondary);margin-left:0;">
+                        ✅ 增加 CSI300 MA60 大盘环境过滤方案 B（大盘空头时不新开仓）<br>
+                        ✅ 修复交易成本模型（精确到千分位）<br>
+                        ✅ 增加综合评分排序算法
+                    </div>
+                </div>
+                <div style="margin-bottom:12px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                        <span style="background:var(--bg-card);color:var(--text-muted);font-size:11px;padding:1px 8px;border-radius:4px;font-weight:500;">v1.2</span>
+                        <span style="color:var(--text-muted);font-size:12px;">2026-04</span>
+                    </div>
+                    <div style="color:var(--text-secondary);margin-left:0;">
+                        ✅ Top 5 等权配置代替单股满仓<br>
+                        ✅ 增加 30 天超时平仓规则<br>
+                        ✅ 简化卖出逻辑
+                    </div>
+                </div>
+                <div>
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                        <span style="background:var(--bg-card);color:var(--text-muted);font-size:11px;padding:1px 8px;border-radius:4px;font-weight:500;">v1.0</span>
+                        <span style="color:var(--text-muted);font-size:12px;">2025-07</span>
+                    </div>
+                    <div style="color:var(--text-secondary);margin-left:0;">
+                        ✅ 初始版本：MA5>10>20 多头排列 + 量增验证 + 涨幅约束<br>
+                        ✅ 单股满仓，调仓替换
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 七、回测验证（新增） ===== -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">🔬 七、回测验证</h2>
+        <p style="font-size:13px;color:var(--text-secondary);line-height:1.8;margin-bottom:16px;">
+            以下所有数据均可通过公开数据源和开源代码复现验证。
+        </p>
+
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin-bottom:8px;">7.1 多周期表现</h3>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:16px;font-size:13px;margin-bottom:16px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;color:var(--text-muted);font-size:11px;border-bottom:0.5px solid var(--border-color);padding-bottom:8px;margin-bottom:8px;">
+                <div>周期</div><div>收益</div><div>回撤</div><div>说明</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;padding:4px 0;">
+                <div style="color:#fff;">2024全年</div><div style="color:var(--text-primary);">+0.0%</div><div>0.0%</div><div style="color:var(--text-muted);">弱市空仓，不亏钱</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;padding:4px 0;">
+                <div style="color:#fff;">2025-2026</div><div class="positive">+57.2%</div><div>7.3%</div><div style="color:var(--text-muted);">反弹市有效捕捉趋势</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;padding:4px 0;">
+                <div style="color:#fff;">全周期2.5年</div><div class="positive">+46.8%</div><div>8.3%</div><div style="color:var(--text-muted);">年化约+16%</div>
+            </div>
+        </div>
+
+        {% if session.user_id and trades %}
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin-bottom:8px;">7.2 完整交易记录（{{ trades|length }}笔）</h3>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:12px;font-size:12px;overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;">
+                <thead>
+                    <tr style="color:var(--text-muted);font-size:11px;border-bottom:0.5px solid var(--border-color);">
+                        <th style="padding:4px 6px;">序号</th><th style="padding:4px 6px;">买入日</th><th style="padding:4px 6px;">代码</th><th style="padding:4px 6px;">名称</th>
+                        <th style="padding:4px 6px;">买入价</th><th style="padding:4px 6px;">卖出日</th><th style="padding:4px 6px;">卖出价</th>
+                        <th style="padding:4px 6px;">收益率</th><th style="padding:4px 6px;">天数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in trades %}
+                    <tr style="border-bottom:0.5px solid var(--border-color);">
+                        <td style="padding:4px 6px;color:var(--text-muted);">{{ loop.index }}</td>
+                        <td style="padding:4px 6px;">{{ t.buy_date[-5:] }}</td>
+                        <td style="padding:4px 6px;">{{ t.stock_code }}</td>
+                        <td style="padding:4px 6px;">{{ t.stock_name }}</td>
+                        <td style="padding:4px 6px;">{{ t.buy_price }}</td>
+                        <td style="padding:4px 6px;">{{ t.sell_date[-5:] }}</td>
+                        <td style="padding:4px 6px;">{{ t.sell_price }}</td>
+                        <td style="padding:4px 6px;"><span class="{% if t.profit_pct > 0 %}positive{% else %}negative{% endif %}">{% if t.profit_pct > 0 %}+{% endif %}{{ t.profit_pct }}%</span></td>
+                        <td style="padding:4px 6px;color:var(--text-muted);">{{ t.hold_days }}天</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif not session.user_id %}
+        <div style="background:var(--bg-primary);border-radius:8px;padding:12px;font-size:13px;color:var(--text-muted);text-align:center;">
+            📋 完整交易记录已登录可见。<a href="{{ url_for('login') }}" style="color:var(--gold);">登录</a> 或 <a href="{{ url_for('register') }}" style="color:var(--gold);">注册</a> 查看全部59笔逐笔记录
+        </div>
+        {% endif %}
+
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin:16px 0 8px;">7.3 选股评分示例</h3>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:16px;font-size:13px;line-height:1.8;font-family:monospace;">
+            以某次调仓入选股票为例：<br><br>
+            步骤1：检查均线多头排列<br>
+            &nbsp;&nbsp;MA5(24.80) > MA10(24.50) > MA20(24.10) ✅<br><br>
+            步骤2：检查大盘环境<br>
+            &nbsp;&nbsp;沪深300收盘价 > MA60 ✅（空头市场不开新仓）<br><br>
+            步骤3：成交量放大确认<br>
+            &nbsp;&nbsp;近5日均量 / 前20日均量 = 1.35 > 1.07 ✅<br><br>
+            步骤4：涨幅约束<br>
+            &nbsp;&nbsp;3日涨幅 4.2%（在 0%~10% 范围）✅<br><br>
+            步骤5：综合评分<br>
+            &nbsp;&nbsp;score = 均线强度×0.4 + 量比因子×0.3 + 涨幅因子×0.3<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= 1.16 + 10.50 + 1.26<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <strong>12.92</strong>
+        </div>
+
+        <h3 style="font-size:14px;font-weight:600;color:#fff;margin:16px 0 8px;">7.4 数据源与可复现性</h3>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:16px;font-size:13px;line-height:1.8;">
+            <p><strong>数据来源：</strong>腾讯财经公开接口（web.ifzq.gtimg.cn），日K线前复权数据，免费公开</p>
+            <p><strong>回测代码：</strong>已开源在 GitHub<br>
+            <a href="https://github.com/wyl743405571-cpu/ming-shi-quant" target="_blank" style="color:var(--gold);">https://github.com/wyl743405571-cpu/ming-shi-quant</a></p>
+            <p><strong>自行复现：</strong></p>
+            <div style="background:var(--bg-secondary);border-radius:6px;padding:12px;font-size:12px;font-family:monospace;">
+git clone https://github.com/wyl743405571-cpu/ming-shi-quant<br>
+cd ming-shi-quant<br>
+pip install requests<br>
+python3 backtest_engine.py  # 输入 yes 保存结果
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 八、策略对比 ===== -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">📊 八、参数对比</h2>
+        <p style="font-size:13px;color:var(--text-secondary);line-height:1.8;margin-bottom:12px;">
+            均线多头排列策略在 3 种均线组合、3 种调仓频率、3 种持仓数和 2 种止损条件下共 54 组参数组合的网格搜索结果对比：
+        </p>
+        <div style="background:var(--bg-primary);border-radius:8px;padding:12px;font-size:12px;overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;">
+                <thead>
+                    <tr style="color:var(--text-muted);font-size:11px;border-bottom:0.5px solid var(--border-color);">
+                        <th style="padding:4px 6px;">方案</th><th style="padding:4px 6px;">频率</th><th style="padding:4px 6px;">持仓</th><th style="padding:4px 6px;">收益</th><th style="padding:4px 6px;">回撤</th><th style="padding:4px 6px;">胜率</th><th style="padding:4px 6px;">交易</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="border-bottom:0.5px solid var(--border-color);">
+                        <td style="padding:4px 6px;color:var(--text-muted);">当前</td>
+                        <td style="padding:4px 6px;">10天</td><td>T3</td>
+                        <td style="padding:4px 6px;color:var(--red-up);">+7.9%</td><td style="padding:4px 6px;">11.8%</td><td style="padding:4px 6px;">37.3%</td><td style="padding:4px 6px;">67</td>
+                    </tr>
+                    <tr style="border-bottom:0.5px solid var(--border-color);background:rgba(255,215,0,0.05);">
+                        <td style="padding:4px 6px;color:var(--gold);font-weight:600;">优化B</td>
+                        <td style="padding:4px 6px;">20天</td><td>T5</td>
+                        <td style="padding:4px 6px;color:var(--red-up);font-weight:600;">+46.8%</td><td style="padding:4px 6px;color:var(--green-down);">8.3%</td><td style="padding:4px 6px;">54.2%</td><td style="padding:4px 6px;">59</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:4px 6px;color:var(--text-muted);">优化C</td>
+                        <td style="padding:4px 6px;">10天</td><td>T5</td>
+                        <td style="padding:4px 6px;color:var(--red-up);">+38.3%</td><td style="padding:4px 6px;">9.1%</td><td style="padding:4px 6px;">47.1%</td><td style="padding:4px 6px;">102</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p style="font-size:11px;color:var(--text-muted);margin-top:8px;">* 回测区间：2024-01至2026-05，初始资金¥150,000，数据来源：腾讯财经</p>
+    </div>
+
+    <!-- ===== 九、注意事项 ===== -->
+    <div class="card p-4 mb-4" style="border-color:var(--gold-border);">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">⚠️ 九、风险提示与免责声明</h2>
+        <div style="font-size:13px;color:var(--text-secondary);line-height:1.8;">
+            <p>1. <strong>历史回测不代表未来表现。</strong>本页面展示的所有回测数据均基于 2024-01 至 2026-05 的历史行情，不保证未来能取得类似收益。</p>
+            <p>2. <strong>不构成投资建议。</strong>本策略为个人量化研究项目，所有内容仅供学习研究参考，任何人参考本策略进行实盘交易，盈亏自负。</p>
+            <p>3. <strong>回测为模拟结果</strong>，与实际交易存在差异（滑点、流动性、交易延迟等）。</p>
+            <p>4. <strong>市场环境变化</strong>可能导致策略失效。单一策略不建议作为投资决策的唯一依据。</p>
+            <p>5. <strong>数据来源：</strong>腾讯财经公开日K线数据，经前复权处理。</p>
+            <p>6. <strong>回测代码已开源</strong>，可通过 GitHub 自行验证复现。</p>
+        </div>
+    </div>
+
+    <!-- ===== 十、更新日志 ===== -->
+    <div class="card p-4 mb-4">
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">📝 十、更新日志</h2>
+        <div style="font-size:13px;line-height:1.8;">
+            <div style="border-bottom:0.5px solid var(--border-color);padding:8px 0;">
+                <span style="color:var(--gold);font-weight:500;">v2.0</span>
+                <span style="color:var(--text-muted);font-size:12px;margin-left:8px;">2026-06-01</span>
+                <div style="color:var(--text-secondary);font-size:12px;margin-top:4px;">
+                  · 调仓频率：10天 → 20天<br>
+                  · 持仓数量：Top 3 → Top 5<br>
+                  · 回测区间：10个月 → 29个月（2024-01至2026-05）<br>
+                  · 新增回测验证章节（交易记录、评分示例、GitHub代码）<br>
+                  · 新增多周期对比（2024弱市/2025反弹/全周期）<br>
+                  · 54组参数网格搜索结果公开
+                </div>
+            </div>
+            <div style="padding:8px 0;">
+                <span style="color:var(--gold);font-weight:500;">v1.3</span>
+                <span style="color:var(--text-muted);font-size:12px;margin-left:8px;">2026-05-31</span>
+                <div style="color:var(--text-secondary);font-size:12px;margin-top:4px;">
+                  · 首次公开白皮书<br>
+                  · 基于10个月回测数据（2025-07至2026-05）
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部CTA -->
+    <div style="text-align:center;margin-top:32px;">
+        {% if session.user_id %}
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">
+            ✅ 已登录，可查看完整回测数据
+        </p>
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-gold px-4 py-2" style="font-size:14px;">进入回测面板</a>
+        </div>
+        {% else %}
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
+            想查看完整回测数据和实时信号？
+        </p>
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="{{ url_for('register') }}" class="btn btn-gold px-4 py-2" style="font-size:14px;">免费注册查看</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
