@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block title %}回测数据 - 明势量化{% endblock %}
+{% block extra_css %}
+<style>
+    .account-hero {
+        background: linear-gradient(135deg, #1a1a2e 0%, #2a1a00 100%);
+        border: 0.5px solid var(--gold-border);
+        border-radius: 16px;
+        padding: 32px;
+        margin-bottom: 24px;
+        position: relative;
+        overflow: hidden;
+    }
+    .account-hero::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -20%;
+        width: 400px;
+        height: 400px;
+        background: radial-gradient(circle, rgba(255,215,0,0.04) 0%, transparent 70%);
+        pointer-events: none;
+    }
+    .asset-number {
+        font-size: 48px;
+        font-weight: 700;
+        color: var(--gold);
+        letter-spacing: 1px;
+        line-height: 1;
+    }
+    .asset-sub {
+        font-size: 14px;
+        color: var(--text-muted);
+        margin-top: 6px;
+    }
+    .metric-grid {
+        display: flex;
+        gap: 32px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+    }
+    .metric-item {
+        text-align: center;
+        min-width: 80px;
+    }
+    .metric-value {
+        font-size: 20px;
+        font-weight: 600;
+    }
+    .metric-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 2px;
+    }
+    .capital-flow {
+        margin-top: 16px;
+        padding: 12px 16px;
+        background: rgba(255,215,0,0.06);
+        border-radius: 8px;
+        font-size: 13px;
+        color: var(--text-secondary);
+        display: flex;
+        gap: 24px;
+        align-items: center;
+    }
+    .pnl-green { color: var(--red-up); }
+    .pnl-red { color: var(--green-down); }
+    .month-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+    .month-cell {
+        background: var(--bg-card);
+        border-radius: 8px;
+        padding: 10px;
+        text-align: center;
+        border: 0.5px solid var(--border-color);
+    }
+    .month-name { font-size: 11px; color: var(--text-muted); }
+    .month-pnl { font-size: 15px; font-weight: 600; margin-top: 4px; }
+    @media (max-width: 768px) {
+        .asset-number { font-size: 32px; }
+        .account-hero { padding: 20px; }
+        .metric-grid { gap: 16px; }
+        .capital-flow { flex-direction: column; gap: 8px; align-items: flex-start; }
+    }
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-size: 12px;
+        background: #ffd70022;
+        color: var(--gold);
+        border: 0.5px solid var(--gold-border);
+    }
+    .trade-profit-positive { color: var(--red-up); font-weight: 500; }
+    .trade-profit-negative { color: var(--green-down); font-weight: 500; }
+    .trade-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .trade-table-wrap table {
+        width: 100%;
+        min-width: 700px;
+        margin-bottom: 0;
+    }
+    .trade-table-wrap th,
+    .trade-table-wrap td {
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+    .trade-table-wrap th {
+        padding: 10px 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+        border-bottom: 0.5px solid var(--border-color);
+        text-align: left;
+    }
+    .trade-table-wrap td {
+        padding: 10px 8px;
+        font-size: 12px;
+        border-bottom: 0.5px solid var(--border-color);
+    }
+</style>
+{% endblock %}
+{% block content %}
+
+<!-- Account Hero -->
+<div class="account-hero">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+            <div style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">
+                📊 回测模拟账户 · 2025-07 至 2026-05
+            </div>
+            <div class="d-flex align-items-end gap-3">
+                <div class="asset-number">¥{{ "{:,.0f}".format(simulated_account.total_assets) }}</div>
+                <div style="padding-bottom:4px;">
+                    <span class="status-badge">🧘 空仓中</span>
+                </div>
+            </div>
+            <div class="asset-sub">
+                初始 ¥{{ "{:,.0f}".format(simulated_account.initial_capital) }} 
+                → <span class="positive" style="font-weight:500;">+¥{{ "{:,.0f}".format(simulated_account.total_profit) }}</span>
+                <span class="positive" style="font-weight:600; margin-left:8px;">+{{ simulated_account.total_return_pct }}%</span>
+            </div>
+        </div>
+        <div class="text-end">
+            {% if user.is_paid %}
+                <span class="paid-badge">已付费</span>
+            {% elif days_left > 0 %}
+                <span class="trial-badge">试用剩余 {{ days_left }} 天</span>
+            {% else %}
+                <span class="badge bg-warning">试用已到期</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="metric-grid">
+        <div class="metric-item">
+            <div class="metric-value" style="color:var(--gold);">{{ simulated_account.total_trades }}</div>
+            <div class="metric-label">交易次数</div>
+        </div>
+        <div class="metric-item">
+            <div class="metric-value positive">{{ simulated_account.win_rate }}%</div>
+            <div class="metric-label">胜率</div>
+        </div>
+        <div class="metric-item">
+            <div class="metric-value" style="color:var(--gold);">{{ simulated_account.total_return_pct }}%</div>
+            <div class="metric-label">总收益率</div>
+        </div>
+        <div class="metric-item">
+            <div class="metric-value" style="color:var(--green-down);">{{ simulated_account.max_drawdown }}%</div>
+            <div class="metric-label">最大回撤</div>
+        </div>
+    </div>
+
+    <div class="capital-flow" style="flex-wrap:wrap;">
+        <span>💰 资金流水</span>
+        <span style="font-size:12px; color:var(--text-muted);">
+            ¥150,000
+            {% for t in recent_trades[:5] %}
+                {% if t.profit_pct > 0 %}
+                    <span style="color:var(--red-up);"> → +{{ t.profit_pct }}%</span>
+                {% else %}
+                    <span style="color:var(--green-down);"> → {{ t.profit_pct }}%</span>
+                {% endif %}
+            {% endfor %}
+            <span style="color:var(--gold);"> → ¥{{ "{:,.0f}".format(simulated_account.total_assets) }}</span>
+        </span>
+    </div>
+</div>
+
+<!-- Main Content -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">📈 收益曲线</h5>
+                <div id="equity-chart" style="height: 340px;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">📅 月度盈亏</h5>
+                <div class="month-grid">
+                    {% for m in simulated_account.monthly_pnl %}
+                    <div class="month-cell">
+                        <div class="month-name">{{ m.month }}</div>
+                        <div class="month-pnl {% if m.pnl >= 0 %}pnl-green{% else %}pnl-red{% endif %}">
+                            {% if m.pnl >= 0 %}+{% endif %}{{ "%.2f"|format(m.pnl / 150000 * 100) }}%
+                        </div>
+                        <div style="font-size:10px; color:var(--text-muted);">{{ m.count }}笔</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if not simulated_account.monthly_pnl %}
+                <div style="text-align:center; padding:20px; color:var(--text-muted); font-size:13px;">暂无月度数据</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 空仓状态 & 策略 -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body" style="text-align:center; padding:24px;">
+                <div style="font-size:36px; margin-bottom:8px;">🧘</div>
+                <div style="color:var(--gold); font-weight:600; font-size:15px;">空仓即修行</div>
+                <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+                    耐心等待下一次信号<br>
+                    宁缺毋滥，{{ simulated_account["total_trades"] }}次交易{{ simulated_account["wins"] }}盈{{ simulated_account["total_trades"] - simulated_account["wins"] }}亏
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <div style="color:var(--gold); font-size:13px; font-weight:500; margin-bottom:8px;">入选条件</div>
+                <div style="font-size:12px; color:var(--text-muted); line-height:1.8;">
+                    5MA &gt; 10MA &gt; 20MA<br>
+                    近5日量增长 > 7%<br>
+                    沪深300在20MA上方<br>
+                    大盘过滤
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <div style="color:var(--gold); font-size:13px; font-weight:500; margin-bottom:8px;">调出条件</div>
+                <div style="font-size:12px; color:var(--text-muted); line-height:1.8;">
+                    无固定止损<br>
+                    调仓机制自动替换<br>
+                    超时30天平仓<br>
+                    三条触发其一即卖
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 历史交易记录 ===== -->
+<div class="card mt-4">
+    <div class="card-body p-0">
+        <div style="padding:12px 16px; border-bottom:0.5px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-weight:500; font-size:14px;">📋 历史交易记录</span>
+            <span style="font-size:11px; color:var(--text-muted);">共 {{ trades|length }} 笔</span>
+        </div>
+        {% if trades %}
+        <div class="trade-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>股票</th><th>代码</th>
+                        <th>入选日</th><th>入选价</th>
+                        <th>调出日</th><th>调出价</th>
+                        <th>持仓</th><th>收益率</th><th>盈利</th><th>原因</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in trades %}
+                    <tr>
+                        <td style="font-weight:500;">{{ t.stock_name or t.stock_code }}</td>
+                        <td style="color:var(--text-muted);">{{ t.stock_code }}</td>
+                        <td style="font-size:11px;">{{ t.buy_date[-5:] }}</td>
+                        <td>¥{{ "%.2f"|format(t.buy_price) }}</td>
+                        <td style="font-size:11px;">{{ t.sell_date[-5:] if t.sell_date else '—' }}</td>
+                        <td>{% if t.sell_price %}¥{{ "%.2f"|format(t.sell_price) }}{% else %}—{% endif %}</td>
+                        <td style="font-size:11px;">{{ t.hold_days }}天</td>
+                        <td><span class="{% if t.profit_pct and t.profit_pct > 0 %}positive{% elif t.profit_pct and t.profit_pct < 0 %}negative{% endif %}">
+                            {% if t.profit_pct %}{% if t.profit_pct > 0 %}+{% endif %}{{ "%.2f"|format(t.profit_pct) }}%{% else %}—{% endif %}
+                        </span></td>
+                        <td>{% if t.profit_amount %}{% if t.profit_amount > 0 %}+{% endif %}¥{{ "%.0f"|format(t.profit_amount) }}{% else %}—{% endif %}</td>
+                        <td style="font-size:11px; color:var(--text-muted);">{{ t.exit_reason or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align:center; padding:40px; color:var(--text-muted); font-size:13px;">
+            暂无交易记录
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script>
+var chartDom = document.getElementById('equity-chart');
+var myChart = echarts.init(chartDom);
+
+// Build equity curve from simulated account calculation
+{% if equity_curve %}
+var dates = {{ equity_curve|map(attribute='date')|list|tojson }};
+var values = {{ equity_curve|map(attribute='value')|list|tojson }};
+{% else %}
+var dates = [];
+var values = [];
+{% endif %}
+
+myChart.setOption({
+    tooltip: {
+        trigger: 'axis',
+        formatter: function(params) {
+            var p = params[0];
+            return p.axisValue + '<br/>收益率: <span style="color:#f5c518;font-weight:500;">' + p.value + '%</span>';
+        }
+    },
+    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+    xAxis: {
+        type: 'category',
+        data: dates,
+        axisLine: { lineStyle: { color: '#333' } },
+        axisLabel: { color: '#666', fontSize: 11 }
+    },
+    yAxis: {
+        type: 'value',
+        axisLabel: { formatter: '{value}%', color: '#666' },
+        splitLine: { lineStyle: { color: '#2a2a2a' } }
+    },
+    series: [{
+        name: '本策略',
+        type: 'line',
+        data: values,
+        smooth: true,
+        lineStyle: { width: 3, color: '#f5c518' },
+        itemStyle: { color: '#f5c518' },
+        areaStyle: {
+            color: {
+                type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+                colorStops: [
+                    { offset: 0, color: 'rgba(255,215,0,0.15)' },
+                    { offset: 1, color: 'rgba(255,215,0,0)' }
+                ]
+            }
+        },
+        markPoint: {
+            data: [
+                { type: 'max', name: '最高' },
+                { type: 'min', name: '最低' }
+            ],
+            symbol: 'pin',
+            symbolSize: 40,
+            label: { formatter: '{c}%', color: '#fff', fontSize: 11 }
+        }
+    }]
+});
+
+window.addEventListener('resize', () => myChart.resize());
+</script>
+{% endblock %}

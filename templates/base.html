@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="明势量化 - 中线动量组合策略。回测+{{ bt.return_pct }}%，{{ bt.win_rate }}%胜率，{{ bt.total_trades }}笔交易。保守估算。开源透明，免费试用30天。">
-    <meta name="keywords" content="A股量化,量化策略,均线多头排列,选股工具,自动推送,飞书推送,股票策略">
+    <meta name="description" content="明势量化 - 中线动量组合策略。回测+{{ bt.return_pct }}%，{{ bt.win_rate }}%胜率，{{ bt.total_trades }}笔交易。保守估算。开源透明，免费试用90天。">
+    <meta name="keywords" content="A股量化,量化策略,均线多头排列,选股工具,信号推送,策略信号,股票策略">
     <meta property="og:title" content="{% block og_title %}明势量化 - A股均线多头排列策略回测平台{% endblock %}">
     <meta property="og:description" content="均线量化策略研究平台，专注A股量价策略回测。回测+{{ bt.return_pct }}%，最大回撤{{ bt.max_drawdown }}%，规则全透明。">
     <meta property="og:type" content="website">
@@ -116,15 +116,14 @@
             <a class="navbar-brand" href="/">明势量化</a>
             <div class="d-flex align-items-center gap-2">
                 {% if session.user_id %}
-                    <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">回测</a>
-                    <a href="/signals" class="nav-link {% if request.path == '/signals' %}active{% endif %}">明细</a>
-                    <a href="/portfolio" class="nav-link {% if request.path == '/portfolio' %}active{% endif %}">模拟</a>
-                    <a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}">推送</a>
+                    <a href="/signals" class="nav-link {% if request.path == '/signals' %}active{% endif %}">信号池</a>
+                    <a href="/portfolio" class="nav-link {% if request.path == '/portfolio' %}active{% endif %}">模拟持仓</a>
+                    <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">回测数据</a>
+                    <a href="/push" class="nav-link {% if request.path == '/push' %}active{% endif %}">信号推送</a>
                     <a href="/whitepaper" class="nav-link {% if request.path == '/whitepaper' %}active{% endif %}">白皮书</a>
                     <a href="/feedback" class="nav-link {% if request.path == '/feedback' %}active{% endif %}">反馈</a>
                     {% if session.is_admin %}
                     <a href="/admin/stats" class="nav-link {% if request.path == '/admin/stats' %}active{% endif %}">管理</a>
-                    <a href="/admin/feedback" class="nav-link {% if request.path == '/admin/feedback' %}active{% endif %}">反馈管</a>
                     {% endif %}
                     <span class="text-muted small ms-2" style="font-size:12px;">{{ session.username }}</span>
                     <a href="/logout" class="btn btn-outline-secondary btn-sm">退出</a>
@@ -136,6 +135,12 @@
             </div>
         </div>
     </nav>
+
+    {% if session.user_id and system_notice %}
+    <div style="background:var(--gold-light);border-bottom:0.5px solid var(--gold-border);padding:8px 0;font-size:12px;color:var(--gold);text-align:center;">
+        📢 {{ system_notice }}
+    </div>
+    {% endif %}
 
     {% with messages = get_flashed_messages() %}
         {% if messages %}

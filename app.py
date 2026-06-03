@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 明势量化 - 量化策略服务平台（本地验证版）
-功能：用户注册/登录、选股池展示、飞书推送、试用期限管理
+功能：用户注册/登录、选股池展示、信号推送、试用期限管理
 运行：python app.py（本地 http://localhost:5001）
 """
 
@@ -829,7 +829,7 @@ def feedback():
             status = "analyzed"
             ai_suggestion = reply or "需要人工判断"
             admin_reply = None
-            # 通知管理员有新反馈 - 通过飞书推送
+            # 通知管理员有新反馈 - 通过信号推送
             try:
                 wh = conn.execute(
                     "SELECT feishu_webhook FROM user_push_settings WHERE user_id=?",
@@ -1063,7 +1063,7 @@ def admin_stats():
 # ============ 管理端：生成选股信号（手动触发，实际应设定时任务）============
 @app.route("/admin/push_signal", methods=["POST"])
 def admin_push_signal():
-    """手动触发：生成今日选股信号 + 飞书推送（部署时填写 WEBOOK 地址）"""
+    """手动触发：生成今日选股信号 + 信号推送（部署时填写 WEBOOK 地址）"""
     # 这里调用你的 auto_push.py 逻辑，简化示意：
     today = datetime.now().strftime("%Y-%m-%d")
     # 示例数据（实际应调用 backtest_ma_alignment.py 的选股逻辑）
@@ -1079,7 +1079,7 @@ def admin_push_signal():
         )
     conn.commit()
     conn.close()
-    # TODO: 调用飞书推送（复用 push.py）
+    # TODO: 调用信号推送（复用 push.py）
     return jsonify({"status": "ok", "count": len(sample_signals)})
 
 # ============ 模拟盘交易日志 ============

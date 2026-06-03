@@ -1,6 +1,6 @@
 # 明势量化 · 开发手册
 
-> 版本：v2.2 | 最后更新：2026-06-03
+> 版本：v2.3 | 最后更新：2026-06-03
 > 目标用户：15万元以下小额投资者的A股中线量化平台
 
 ---
@@ -11,7 +11,7 @@
 |------|------|
 | 用户 | 15万元以下本金、没时间盯盘的上班族/小散户 |
 | 策略 | 均线多头排列 + 事件驱动辅助（中低频动量） |
-| 调仓 | 每20个交易日，Top5等权 |
+| 调仓 | 动态10~30天，评分驱动，Top5等权 |
 | 回测 | 2024-01 ~ 2026-05（29个月），+46.8%，回撤8.34% |
 | 形态 | Web平台（Flask）+ 推送（飞书/企业微信） |
 | 开源 | GitHub 全代码开源，数据可复现 |
@@ -27,7 +27,7 @@
 │          Presentation Layer          │
 │  Flask Templates (Jinja2)           │
 │  /  /whitepaper /signals /portfolio  │
-│  /dashboard /push /settings          │
+│  /dashboard /push /settings /admin   │
 └──────────────────┬───────────────────┘
                    │
 ┌──────────────────▼───────────────────┐
@@ -35,7 +35,7 @@
 │  daily_screening.py   → 选股+新闻标签  │
 │  realtime_monitor.py  → 盘中每分钟盯盘  │
 │  daily_monitor.py     → 盘后止盈止损+复盘│
-│  rebalance_daily.py   → 动态调仓（10~30天）   │
+│  rebalance_daily.py   → 动态10~30天调仓 │
 │  news_fetcher.py      → 新闻事件扫描    │
 └──────────────────┬───────────────────┘
                    │
@@ -46,6 +46,7 @@
 │  watch_pool / news_cache             │
 │  trade_records / strategy_log        │
 │  users / user_push_settings          │
+│  page_views                          │
 └──────────────────────────────────────┘
 ```
 
@@ -123,25 +124,23 @@
                 → 每分钟腾讯API拉实时价
                 → 接近止盈/止损→推送到手机
 
-15:30 ─── 收盘选股
-         daily_screening.py
+15:35 ─── 收盘选股 + 动态调仓 + 盘后处理
+         daily_screening.py + rebalance_daily.py + daily_monitor.py
          → 105只标的 → MA5>10>20+量增+涨幅约束
          → 候选股票检查新闻 → 🔥双重确认/📊纯量化标签
          → 非候选有利好 → 写入watch_pool
-         → 写strategy_log
-
-15:35 ─── 盘后处理+复盘
-         daily_monitor.py
+         → 动态调仓：评估持仓vs信号池，10~30天评分驱动
+         → 自动执行模拟盘（加仓/换股/减仓/持有）
+         → 生成 trade_orders.json（供QMT读取）
          → 止盈≥20%卖出 | 止损破MA20卖出 | 超时>30天卖出
-         → 生成复盘报告（今日操作+持仓详情+信号分类+大盘状态）
-         → 推送到手机
-         → 写strategy_log
+         → 用户跟随模式：同步操作到用户仓
+         → 生成复盘报告 + 推送决策报告 + 写strategy_log
 
 15:40 ─── 信号推送
          push_manager.py signal
 
 每周五 ─── 信号健康检查（人肉 + 查询strategy_log）
-每20天 ─── 调仓+参数调优（数据驱动）
+每10~30天 ─── 动态调仓+参数调优（数据驱动）
 ```
 
 ### 4.2 PDCA循环
@@ -153,7 +152,7 @@ D（执行）→ 选股+新闻扫描+关注池+持仓操作（每日）
   ↓
 C（检查）→ strategy_log留存 + 复盘推送（每日）
   ↓
-A（改进）→ 对比 🔥vs📊 胜率 → 调参（每20天）
+A（改进）→ 对比 🔥vs📊 胜率 → 调参（动态10~30天）
 ```
 
 ---
@@ -218,6 +217,31 @@ A（改进）→ 对比 🔥vs📊 胜率 → 调参（每20天）
 - 盘中预警（push_alert）
 - 周报推送（push_weekly）
 
+### 6.4 用户跟随（策略同步）
+
+用户可在推送页开启「同步策略操作」，开启后：
+
+- 模拟盘调仓 → 用户仓自动同比例操作
+- 模拟盘止盈止损 → 用户仓同步卖出
+- 用户开启后无需手动操作持仓
+- 开关保存在 `user_push_settings.follow_strategy`
+
+### 6.5 交易指令文件
+
+每次调仓同步生成 `trade_orders.json`，结构如：
+
+```json
+{
+  "date": "2026-06-03",
+  "orders": [
+    {"action": "sell", "stock_code": "601318", "shares": 500, "reason": "评分差5分换股"},
+    {"action": "buy", "stock_code": "600519", "price": 1680, "shares": 200, "reason": "新候选评分18.2"}
+  ]
+}
+```
+
+此文件供未来QMT对接读取，当前仅生成不执行。
+
 ---
 
 ## 七、新闻扫描模块
@@ -255,12 +279,10 @@ A（改进）→ 对比 🔥vs📊 胜率 → 调参（每20天）
 * 9,10,11 * * 1-5 cd /var/www/quant_platform && python3 realtime_monitor.py
 * 13,14 * * 1-5 cd /var/www/quant_platform && python3 realtime_monitor.py
 
-# 收盘后执行
+# 收盘后执行（15:35三条并行）
 30 15 * * 1-5 daily_screening.py   # 选股+新闻扫描+关注池
+35 15 * * 1-5 rebalance_daily.py   # 动态调仓（10~30天评分驱动）
 35 15 * * 1-5 daily_monitor.py     # 止盈止损+复盘
-
-# 调仓（20天触发由脚本内逻辑判断）
-40 15 * * 1-5 rebalance_daily.py
 
 # 推送
 30 8 * * 1-5 push_manager.py morning   # 盘前早报
@@ -273,6 +295,7 @@ A（改进）→ 对比 🔥vs📊 胜率 → 调参（每20天）
 
 | 版本 | 日期 | 核心变更 |
 |------|------|---------|
+| **v2.3** | 2026-06-03 | 动态调仓10~30天、用户跟随、交易指令文件、首页4卖点、admin运营看板、page_views统计 |
 | **v2.2** | 2026-06-03 | 事件驱动维度、watch_pool、PDCA闭环、全站一致性 |
 | **v2.1** | 2026-06-01 | 模块化重构、实时盯盘、WeCom双推送、合规修复 |
 | **v2.0** | 2026-06-01 | 20天调仓、Top5持仓、59笔回测、46.8%收益 |
@@ -300,6 +323,18 @@ A（改进）→ 对比 🔥vs📊 胜率 → 调参（每20天）
 | PDCA日志 | strategy_log 🆕 | 每日决策全记录 |
 | 复盘丰富 | daily_monitor.recap | 明细+分类+大盘状态 |
 | 盘前早报 | push_manager.morning | 隔夜美股+事件关注+预警 |
+
+### 9.3 v2.3 动态调仓+运营体系要点
+
+| 改动 | 文件 | 说明 |
+|------|------|------|
+| 动态调仓 | rebalance_daily.py 🆕 | 10~30天评分驱动，替代固定20天 |
+| 用户跟随 | follow_strategy | 模拟盘操作自动映射用户仓 |
+| 交易指令 | trade_orders.json | 供QMT对接的标准格式 |
+| 首页卖点 | index.html | 4张卡片（预警/双重确认/动态调仓/数据迭代） |
+| 运营看板 | admin_stats.html | 5行统计+流量+热门页面 |
+| 页面统计 | page_views | 自动记录每次访问 |
+| 新闻溯源 | news_fetcher | 新闻推送带🔍原文链接 |
 
 ---
 

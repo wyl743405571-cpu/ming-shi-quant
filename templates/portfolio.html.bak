@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+{% block title %}模拟 - 明势量化{% endblock %}
+{% block content %}
+
+<style>
+/* Auto-complete dropdown */
+.stock-search-wrap { position: relative; }
+.stock-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 1000;
+    background: var(--bg-secondary); border: 0.5px solid var(--border-color);
+    border-radius: 0 0 8px 8px; max-height: 200px; overflow-y: auto;
+    display: none;
+}
+.stock-dropdown .item {
+    padding: 6px 10px; cursor: pointer; font-size: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+}
+.stock-dropdown .item:hover { background: var(--gold-light); }
+.stock-dropdown .item .code { color: var(--text-muted); font-size: 11px; }
+.stock-dropdown .item .name { color: var(--text-primary); }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 style="font-size:18px; margin:0;">📊 模拟持仓</h3>
+    <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:11px; color:var(--text-muted);" id="refresh_hint">行情数据每5分钟自动刷新</span>
+        <button class="btn btn-outline-gold btn-sm" style="font-size:11px;" onclick="refreshPrices()">🔄 刷新行情</button>
+    </div>
+</div>
+
+<!-- ===== 独立账户：策略 vs 自选 ===== -->
+<div class="row g-2 mb-3">
+    <div class="col-6">
+        <div class="card p-3" style="border:0.5px solid var(--gold-border);background:linear-gradient(135deg,#1a1a2e 0%,#2a1a00 100%);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:12px;color:var(--text-muted);">🤖 策略账户总资产</span>
+                <span style="font-size:11px;color:var(--text-muted);">仓位 {% if summary %}{{ "%.0f"|format(summary.strategy_ratio) }}%{% else %}0%{% endif %}</span>
+            </div>
+            <div style="font-size:22px;font-weight:700;color:var(--gold);">{% if summary %}¥{{ "{:,.0f}".format(summary.strategy_assets) }}{% else %}¥150,000{% endif %}</div>
+            <div style="font-size:13px;margin-top:4px;" class="{% if summary and summary.strategy_pnl >= 0 %}positive{% else %}negative{% endif %}">
+                {% if summary %}{% if summary.strategy_pnl >= 0 %}+{% endif %}¥{{ "{:,.0f}".format(summary.strategy_pnl) }}{% else %}+¥0{% endif %}
+                <span style="font-size:11px;margin-left:4px;">({% if summary and summary.strategy_pnl_pct >= 0 %}+{% endif %}{{ "%.1f"|format(summary.strategy_pnl_pct) if summary else "0" }}%)</span>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">
+                可用 ¥{{ "{:,.0f}".format(summary.strategy_cash) if summary else "150,000" }} · 市值 ¥{{ "{:,.0f}".format(summary.strategy_market_value) if summary else "0" }} · {{ summary.strategy_count if summary else 0 }}支
+            </div>
+        </div>
+    </div>
+    <div class="col-6">
+        <div class="card p-3" style="border:0.5px solid #444;background:var(--bg-card);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:12px;color:var(--text-muted);">📝 自选账户总资产</span>
+                <span style="font-size:11px;color:var(--text-muted);">仓位 {% if summary %}{{ "%.0f"|format(summary.manual_ratio) }}%{% else %}0%{% endif %}</span>
+            </div>
+            <div style="font-size:22px;font-weight:700;color:var(--text-primary);">{% if summary %}¥{{ "{:,.0f}".format(summary.manual_assets) }}{% else %}¥150,000{% endif %}</div>
+            <div style="font-size:13px;margin-top:4px;" class="{% if summary and summary.manual_pnl >= 0 %}positive{% else %}negative{% endif %}">
+                {% if summary %}{% if summary.manual_pnl >= 0 %}+{% endif %}¥{{ "{:,.0f}".format(summary.manual_pnl) }}{% else %}+¥0{% endif %}
+                <span style="font-size:11px;margin-left:4px;">({% if summary and summary.manual_pnl_pct >= 0 %}+{% endif %}{{ "%.1f"|format(summary.manual_pnl_pct) if summary else "0" }}%)</span>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">
+                可用 ¥{{ "{:,.0f}".format(summary.manual_cash) if summary else "150,000" }} · 市值 ¥{{ "{:,.0f}".format(summary.manual_market_value) if summary else "0" }} · {{ summary.manual_count if summary else 0 }}支
+            </div>
+            {% if summary and summary.realized_count > 0 %}
+            <div style="font-size:10px;margin-top:4px;">
+                <span style="color:var(--text-muted);">持仓：</span>
+                <span class="{% if summary.unrealized_pnl >= 0 %}positive{% else %}negative{% endif %}">{% if summary.unrealized_pnl >= 0 %}+{% endif %}¥{{ "{:,.0f}".format(summary.unrealized_pnl) }}</span>
+                <span style="color:var(--text-muted);margin-left:8px;">已实现（{{ summary.realized_count }}笔）：</span>
+                <span class="{% if summary.realized_pnl >= 0 %}positive{% else %}negative{% endif %}">{% if summary.realized_pnl >= 0 %}+{% endif %}¥{{ "{:,.0f}".format(summary.realized_pnl) }}</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+<!-- ===== 策略推荐股票池 ===== -->
+<div class="card p-2 mb-3" style="border:0.5px solid var(--gold-border);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-size:13px; font-weight:500; color:var(--gold);">策略信号池</span>
+        <span style="font-size:10px; color:var(--text-muted);">每20个交易日更新 | 回测{{ bt.return_pct }}% | 高风险投资品</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+        {% if strategy_positions %}
+        {% for sp in strategy_positions[:3] %}
+        <div style="border:0.5px solid var(--gold-border); border-radius:6px; padding:8px; text-align:center;">
+            <div style="font-size:14px; font-weight:600; color:var(--gold);">{{ sp.stock_name }}</div>
+            <div style="font-size:10px; color:var(--text-muted);">{{ sp.stock_code }}</div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="border:0.5px solid var(--gold-border); border-radius:6px; padding:8px; text-align:center;">
+            <div style="font-size:14px; font-weight:400; color:var(--text-muted);">等待调仓</div>
+            <div style="font-size:10px; color:var(--text-muted);">收盘后自动计算</div>
+        </div>
+        {% endif %}
+</div>
+<!-- ===== 明势量化持仓 ===== -->
+<div class="card mb-3" style="border-left:3px solid var(--gold);">
+    <div class="card-body p-0">
+        <div style="padding:10px 16px; border-bottom:0.5px solid var(--border-color); display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.04); background:rgba(255,255,255,0.03);">
+            <span style="font-weight:600; font-size:15px; color:var(--text-primary);">🤖 明势量化持仓</span>
+            <span style="font-size:10px; padding:1px 6px; border-radius:4px; background:var(--gold-light); color:var(--gold); border:0.5px solid var(--gold-border);">策略信号</span>
+            {% if strategy_positions and strategy_positions[0].created_at %}
+            <span style="font-size:10px; color:var(--text-muted); margin-left:auto;">🔄 {{ strategy_positions[0].created_at[:16] }}</span>
+            {% endif %}
+        </div>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>股票</th><th>代码</th><th>数量</th><th>买入日</th><th>买入价</th>
+                    <th>当前价</th><th>卖出日</th><th>卖出价</th>
+                    <th>持仓</th><th>收益率</th><th>盈亏金额</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if strategy_positions %}
+                {% for sp in strategy_positions %}
+                {% set sp_ref = sp.sell_price or sp.current_price or sp.buy_price %}
+                {% set sp_pnl = (sp_ref - sp.buy_price) / sp.buy_price * 100 %}
+                {% set sp_amt = (sp_ref - sp.buy_price) * sp.quantity %}
+                <tr>
+                    <td style="font-weight:500;">{{ sp.stock_name or sp.stock_code }}</td>
+                    <td style="font-size:12px; color:var(--text-muted);">{{ sp.stock_code }}</td>
+                    <td>{{ sp.quantity }}</td>
+                    <td style="font-size:12px;">{{ sp.buy_date[-5:] }}</td>
+                    <td>¥{{ "%.2f"|format(sp.buy_price) }}</td>
+                    <td style="font-size:12px;">{% if sp.current_price %}¥{{ "%.2f"|format(sp.current_price) }}{% else %}—{% endif %}</td>
+                    <td style="font-size:12px;">{% if sp.sell_date %}{{ sp.sell_date[-5:] }}{% else %}—{% endif %}</td>
+                    <td>{% if sp.sell_price %}¥{{ "%.2f"|format(sp.sell_price) }}{% else %}—{% endif %}</td>
+                    <td style="font-size:12px;">{{ sp.hold_days }}天</td>
+                    <td><span class="{% if sp_pnl >= 0 %}positive{% else %}negative{% endif %}" style="font-weight:500;">{% if sp_pnl >= 0 %}+{% endif %}{{ "%.2f"|format(sp_pnl) }}%</span></td>
+                    <td><span class="{% if sp_amt >= 0 %}positive{% else %}negative{% endif %}" style="font-weight:500;">{% if sp_amt >= 0 %}+{% endif %}¥{{ "{:,.0f}".format(sp_amt) }}</span></td>
+                </tr>
+                {% endfor %}
+                {% else %}
+                <tr><td colspan="11" style="text-align:center; color:var(--text-muted); padding:20px;">🧘 策略暂无持仓</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ===== 我的持仓 ===== -->
+<div class="card mb-3" style="border-left:3px solid #555;">
+    <div class="card-body p-0">
+        <div style="padding:10px 16px; border-bottom:0.5px solid var(--border-color); display:flex; align-items:center; gap:8px;">
+            <span style="font-weight:600; font-size:15px; color:var(--text-primary);">📝 我的持仓</span>
+            <span style="font-size:10px; padding:1px 6px; border-radius:4px; background:#333; color:var(--text-muted); border:0.5px solid var(--border-color);">{{ manual_holdings|length }}/5</span>
+            <div style="margin-left:12px; display:flex; gap:4px;">
+                <span class="filter-tab active" data-filter="holding" onclick="switchTab('holding')" style="font-size:11px; padding:2px 10px; border-radius:4px; cursor:pointer; background:var(--gold-light); color:var(--gold); border:0.5px solid var(--gold-border);">持仓中</span>
+                <span class="filter-tab" data-filter="all" onclick="switchTab('all')" style="font-size:11px; padding:2px 10px; border-radius:4px; cursor:pointer; background:transparent; color:var(--text-muted); border:0.5px solid var(--border-color);">全部记录</span>
+            </div>
+        </div>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>股票</th><th>代码</th><th>数量</th><th>买入日</th><th>买入价</th>
+                    <th>当前价</th><th>卖出日</th><th>卖出价</th>
+                    <th>持仓</th><th>收益率</th><th>盈亏金额</th><th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="manual_tbody">
+                {% if manual_holdings %}
+                {% for m in manual_holdings %}
+                {% set m_ref = m.sell_price or m.current_price or m.buy_price %}
+                {% set m_pnl = (m_ref - m.buy_price) / m.buy_price * 100 %}
+                {% set m_amt = (m_ref - m.buy_price) * m.quantity %}
+                <tr class="manual-row {% if m.sell_date %}sold{% endif %}" data-status="{% if m.sell_date %}sold{% else %}holding{% endif %}">
+                    <td style="font-weight:500;{% if m.sell_date %}color:var(--text-muted);{% endif %}">{{ m.stock_name or m.stock_code }}</td>
+                    <td style="font-size:12px; color:var(--text-muted);">{{ m.stock_code }}</td>
+                    <td>{{ m.quantity }}</td>
+                    <td style="font-size:12px;">{{ m.buy_date[-5:] }}</td>
+                    <td>¥{{ "%.2f"|format(m.buy_price) }}</td>
+                    <td style="font-size:12px;">{% if m.current_price %}¥{{ "%.2f"|format(m.current_price) }}{% else %}—{% endif %}</td>
+                    <td style="font-size:12px;">{% if m.sell_date %}{{ m.sell_date[-5:] }}{% else %}—{% endif %}</td>
+                    <td>{% if m.sell_price %}¥{{ "%.2f"|format(m.sell_price) }}{% else %}—{% endif %}</td>
+                    <td style="font-size:12px;">{{ m.hold_days }}天</td>
+                    <td><span class="{% if m_pnl >= 0 %}positive{% else %}negative{% endif %}" style="font-weight:500;">{% if m_pnl >= 0 %}+{% endif %}{{ "%.2f"|format(m_pnl) }}%</span></td>
+                    <td><span class="{% if m_amt >= 0 %}positive{% else %}negative{% endif %}" style="font-weight:500;">{% if m_amt >= 0 %}+{% endif %}¥{{ "{:,.0f}".format(m_amt) }}</span></td>
+                    <td style="font-size:12px;">
+                        {% if not m.sell_date %}
+                        <div id="sell_inline_{{ m.id }}" style="display:none; white-space:nowrap;">
+                            <input type="date" id="sd_{{ m.id }}" class="form-control" style="font-size:10px; padding:2px 4px; width:100px; display:inline-block;">
+                            <input type="number" id="sp_{{ m.id }}" class="form-control" placeholder="卖出价" step="0.01" style="font-size:10px; padding:2px 4px; width:70px; display:inline-block;">
+                            <button class="btn btn-gold btn-sm" style="font-size:9px; padding:1px 4px;" onclick="confirmSell({{ m.id }})">✓</button>
+                            <button class="btn btn-outline-secondary btn-sm" style="font-size:9px; padding:1px 4px;" onclick="hideSell({{ m.id }})">✕</button>
+                        </div>
+                        <button class="btn btn-outline-secondary btn-sm" id="sell_btn_{{ m.id }}" style="font-size:10px; padding:1px 6px;" onclick="showSell({{ m.id }})">卖出</button>
+                        {% endif %}
+                        <button class="btn btn-outline-secondary btn-sm" style="font-size:10px; padding:1px 6px;" onclick="removeManual({{ m.id }})">删除</button>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% else %}
+                <tr><td colspan="12" style="text-align:center; color:var(--text-muted); padding:20px;">暂无自选持仓，下方添加</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ===== 添加持仓（带股票搜索） ===== -->
+{% if manual_holdings|length < 5 %}
+<div class="card mb-3">
+    <div class="card-body">
+        <div style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">
+            ✏️ 添加持仓
+            <span style="font-size:11px; color:var(--text-muted);">（还可添加 {{ 5 - manual_holdings|length }} 支）</span>
+        </div>
+        <div class="row g-1" style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">
+            <div class="col-3">股票</div>
+            <div class="col-2">买入日</div>
+            <div class="col-2">买入价</div>
+            <div class="col-1">股数</div>
+            <div class="col-2">卖出日</div>
+            <div class="col-2">卖出价</div>
+        </div>
+        <div class="row g-2">
+            <div class="col-3 stock-search-wrap">
+                <input type="text" id="m_search" class="form-control" placeholder="输入代码或名称" autocomplete="off" style="font-size:12px; padding:7px;">
+                <input type="hidden" id="m_code" value="">
+                <input type="hidden" id="m_name" value="">
+                <div class="stock-dropdown" id="stock_dropdown"></div>
+            </div>
+            <div class="col-2"><input type="date" id="m_date" class="form-control" style="font-size:12px; padding:7px;"></div>
+            <div class="col-2"><input type="number" id="m_price" class="form-control" placeholder="买入价" step="0.01" style="font-size:12px; padding:7px;"></div>
+            <div class="col-1"><input type="number" id="m_qty" class="form-control" placeholder="股数" value="100" style="font-size:12px; padding:7px;"></div>
+            <div class="col-2"><input type="date" id="m_sell_date" class="form-control" style="font-size:12px; padding:7px;"></div>
+            <div class="col-2"><input type="number" id="m_sell_price" class="form-control" placeholder="卖出价" step="0.01" style="font-size:12px; padding:7px;"></div>
+        </div>
+        <div class="row g-2 mt-1">
+            <div class="col-2"><button class="btn btn-gold" style="width:100%; font-size:12px; padding:7px;" onclick="addManual()">添加</button></div>
+            <div class="col-10 d-flex align-items-center">
+                <span id="m_msg" style="font-size:11px; color:var(--text-primary);"></span>
+                <span style="font-size:11px; color:var(--text-muted); cursor:pointer; margin-left:12px;" onclick="fillSample()">💡 快速示例</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+
+<div style="height:40px;"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function switchTab(tab) {
+    var rows = document.querySelectorAll('.manual-row');
+    var tabs = document.querySelectorAll('.filter-tab');
+    tabs.forEach(function(t) { t.style.background = 'transparent'; t.style.color = 'var(--text-muted)'; t.style.borderColor = 'var(--border-color)'; });
+    var active = document.querySelector('.filter-tab[data-filter=\"'+tab+'\"]');
+    if (active) { active.style.background = 'var(--gold-light)'; active.style.color = 'var(--gold)'; active.style.borderColor = 'var(--gold-border)'; }
+    rows.forEach(function(r) {
+        if (tab === 'all') { r.style.display = ''; }
+        else { r.style.display = (r.getAttribute('data-status') === 'holding') ? '' : 'none'; }
+    });
+}
+<script>
+function showSell(id) {
+    document.getElementById('sell_btn_'+id).style.display='none';
+    document.getElementById('sell_inline_'+id).style.display='inline-block';
+    document.getElementById('sd_'+id).value=new Date().toISOString().split('T')[0];
+}
+function hideSell(id) {
+    document.getElementById('sell_inline_'+id).style.display='none';
+    document.getElementById('sell_btn_'+id).style.display='inline-block';
+}
+function confirmSell(id) {
+    var d=document.getElementById('sd_'+id).value;
+    var p=parseFloat(document.getElementById('sp_'+id).value);
+    if(!d||!p){alert('请填写卖出日期和价格');return;}
+    fetch('/api/holdings/sell',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,sell_date:d,sell_price:p})})
+    .then(r=>r.json()).then(d=>{if(d.status==='ok')location.reload();});
+}
+function addManual() {
+    var c=document.getElementById('m_code').value.trim();
+    var n=document.getElementById('m_name').value.trim();
+    var d=document.getElementById('m_date').value;
+    var p=parseFloat(document.getElementById('m_price').value);
+    var q=parseInt(document.getElementById('m_qty').value)||100;
+    var sd=document.getElementById('m_sell_date').value;
+    var sp=document.getElementById('m_sell_price').value;
+    if(!c||!d||!p){document.getElementById('m_msg').innerHTML='<span style="color:var(--red-up);">请填写股票、日期和买入价</span>';return;}
+    var body={stock_code:c,stock_name:n,buy_date:d,buy_price:p,quantity:q,source:'manual'};
+    if(sd) body.sell_date=sd;
+    if(sp) body.sell_price=parseFloat(sp);
+    fetch('/api/holdings/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(r=>r.json()).then(d=>{if(d.status==='ok')location.reload();else document.getElementById('m_msg').innerHTML='<span style="color:var(--red-up);">'+(d.message||'失败')+'</span>';});
+}
+function removeManual(id) {
+    if(!confirm('确定删除？'))return;
+    fetch('/api/holdings/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})
+    .then(r=>r.json()).then(d=>{if(d.status==='ok')location.reload();});
+}
+function fillSample() {
+    document.getElementById('m_search').value='贵州茅台';document.getElementById('m_code').value='600519';
+    document.getElementById('m_name').value='贵州茅台';
+    document.getElementById('m_date').value=new Date().toISOString().split('T')[0];
+    document.getElementById('m_price').value='1680';document.getElementById('m_qty').value='100';
+    document.getElementById('m_sell_date').value='';document.getElementById('m_sell_price').value='';
+    document.getElementById('stock_dropdown').style.display='none';
+}
+function refreshPrices() {
+    var hint=document.getElementById('refresh_hint');
+    hint.textContent='刷新中...';
+    fetch('/api/refresh_prices',{method:'POST'}).then(function(r){
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        return r.json();
+    }).then(function(d){
+        if(d.status==='ok')location.reload();
+        else{hint.textContent='刷新失败：'+d.message;setTimeout(function(){hint.textContent='行情数据每5分钟自动刷新';},3000);}
+    }).catch(function(e){
+        hint.textContent='刷新失败，请重试';
+        console.error('Refresh error:',e);
+        setTimeout(function(){hint.textContent='行情数据每5分钟自动刷新';},3000);
+    });
+}
+
+/* ===== 股票搜索自动补全 ===== */
+var searchTimer = null;
+document.getElementById('m_search').addEventListener('input', function() {
+    var q = this.value.trim();
+    var dd = document.getElementById('stock_dropdown');
+    if (q.length < 1) { dd.style.display='none'; return; }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function() {
+        fetch('/api/stock/search?q='+encodeURIComponent(q))
+        .then(r=>r.json()).then(data=>{
+            dd.innerHTML = '';
+            if (data.length === 0) {
+                dd.innerHTML = '<div class="item" style="color:var(--text-muted);">无匹配结果</div>';
+                dd.style.display='block';
+                return;
+            }
+            data.forEach(function(s) {
+                var item = document.createElement('div');
+                item.className = 'item';
+                var displayCode = s.code;
+                item.innerHTML = '<span class="name">'+s.name+'</span><span class="code">'+displayCode+'</span>';
+                item.onclick = function() {
+                    document.getElementById('m_search').value = s.name;
+                    document.getElementById('m_code').value = s.code;
+                    document.getElementById('m_name').value = s.name;
+                    dd.style.display = 'none';
+                };
+                dd.appendChild(item);
+            });
+            dd.style.display = 'block';
+        });
+    }, 150);
+});
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('.stock-search-wrap')) {
+        document.getElementById('stock_dropdown').style.display='none';
+    }
+});
+
+/* ===== 页面加载自动刷新 ===== */
+document.addEventListener('DOMContentLoaded', function() {
+    var e=document.getElementById('m_date');
+    if(e) e.value=new Date().toISOString().split('T')[0];
+
+    // Auto-refresh prices - 交易时段实时刷新
+    function isTradingHours() {
+        var h = new Date().getHours(), m = new Date().getMinutes();
+        var t = h * 100 + m;
+        return (t >= 930 && t <= 1130) || (t >= 1300 && t <= 1500);
+    }
+    var refreshInterval = isTradingHours() ? 60000 : 300000; // 交易时段每分钟, 否则5分钟
+    setInterval(function() {
+        fetch('/api/refresh_prices',{method:'POST'}).then(function(r){return r.json()}).then(function(d){
+            if(d.status==='ok' && d.updated > 0) {
+                location.reload();
+            }
+        }).catch(function(){});
+    }, refreshInterval);
+});
+</script><script>
+// 验证日期是否为交易日（非周末）
+function isWeekend(d) {
+    var dt = new Date(d);
+    return dt.getDay() === 0 || dt.getDay() === 6;
+}
+function validateDate(inputId, label) {
+    var val = document.getElementById(inputId).value;
+    if (val && isWeekend(val)) {
+        alert(label + '不能是周末休市日！');
+        return false;
+    }
+    return true;
+}
+</script>
+
+{% endblock %}

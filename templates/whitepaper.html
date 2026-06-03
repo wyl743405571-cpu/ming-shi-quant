@@ -5,7 +5,7 @@
 <div style="max-width:780px;margin:0 auto;padding:20px 0 60px;">
     <!-- 头部 -->
     <div style="text-align:center;margin-bottom:40px;">
-        <div style="font-size:12px;color:var(--gold);margin-bottom:10px;letter-spacing:1px;">STRATEGY WHITEPAPER · V2.0</div>
+        <div style="font-size:12px;color:var(--gold);margin-bottom:10px;letter-spacing:1px;">STRATEGY WHITEPAPER · V2.1</div>
         <h1 style="font-size:32px;font-weight:700;color:#fff;margin-bottom:8px;">均线多头组合策略</h1>
         <p style="font-size:14px;color:var(--text-muted);">一套规则、全透明公开、可复现验证 · 回测代码已开源</p>
     </div>
@@ -14,7 +14,7 @@
     <div class="card p-4 mb-4">
         <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">📋 策略摘要</h2>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px;">
-            <div><span style="color:var(--text-muted);">策略名称：</span><span style="color:var(--text-primary);">均线多头组合策略 v2.0</span></div>
+            <div><span style="color:var(--text-muted);">策略名称：</span><span style="color:var(--text-primary);">均线多头组合策略 v2.1</span></div>
             <div><span style="color:var(--text-muted);">策略类型：</span><span style="color:var(--text-primary);">中低频动量选股</span></div>
             <div><span style="color:var(--text-muted);">回测区间：</span><span style="color:var(--text-primary);">2024-01 至 2026-05（29 个月）</span></div>
             <div><span style="color:var(--text-muted);">调仓频率：</span><span style="color:var(--text-primary);">每 20 个交易日</span></div>
@@ -82,7 +82,7 @@
         <div style="font-size:13px;color:var(--text-secondary);line-height:1.8;">
             <p><strong>数据来源：</strong>腾讯财经（QQ Finance）公开日K线数据，全部为前复权价格。</p>
             <p><strong>回测引擎：</strong>自建 Python 回测框架，逐日模拟，非事件驱动，按日收盘价成交。</p>
-            <p><strong>标的范围：</strong>沪深 A 股全市场（含主板、创业板、科创板），排除 ST、*ST 及上市不足 60 个交易日的股票。</p>
+            <p><strong>标的范围：</strong>沪深A股核心105只标的（含主板、创业板、科创板），排除ST、*ST及上市不足 60 个交易日的股票。</p>
             <p><strong>选股方式：</strong>每次调仓日，对所有符合条件的股票按综合评分排序，取 Top 5 等权买入。</p>
             <p style="margin-top:8px;"><strong>综合评分公式：</strong></p>
             <div style="background:var(--bg-primary);border-radius:6px;padding:12px;font-family:monospace;font-size:12px;color:var(--text-muted);margin-bottom:8px;">
@@ -129,9 +129,9 @@
         </div>
     </div>
 
-    <!-- 四、回测结果 -->
+    <!-- 五、回测结果 -->
     <div class="card p-4 mb-4">
-        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">四、回测结果</h2>
+        <h2 style="font-size:16px;font-weight:600;color:var(--gold);margin-bottom:12px;">五、回测结果</h2>
 
         <!-- 核心指标 -->
         <h3 style="font-size:14px;font-weight:600;color:#fff;margin-bottom:8px;">核心指标</h3>

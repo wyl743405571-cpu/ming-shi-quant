@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}模拟 - 明势量化{% endblock %}
+{% block title %}模拟持仓 - 明势量化{% endblock %}
 {% block content %}
 
 <style>
@@ -71,39 +71,21 @@
         </div>
     </div>
 </div>
-<!-- ===== 策略推荐股票池 ===== -->
-<div class="card p-2 mb-3" style="border:0.5px solid var(--gold-border);">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span style="font-size:13px; font-weight:500; color:var(--gold);">策略推荐股票池</span>
-        <span style="font-size:10px; color:var(--text-muted);">每10个交易日更新 | 回测{{ bt.return_pct }}% | 高风险投资品</span>
-    </div>
-    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
-        <div style="border:0.5px solid var(--gold-border); border-radius:6px; padding:8px; text-align:center;">
-            <div style="font-size:14px; font-weight:600; color:var(--gold);">等待调仓...</div>
-            <div style="font-size:10px; color:var(--text-muted);">收盘后自动计算</div>
-        </div>
-        <div style="border:0.5px solid #333; border-radius:6px; padding:8px; text-align:center;">
-            <div style="font-size:14px; font-weight:400; color:var(--text-muted);">---</div>
-            <div style="font-size:10px; color:var(--text-muted);">...</div>
-        </div>
-        <div style="border:0.5px solid #333; border-radius:6px; padding:8px; text-align:center;">
-            <div style="font-size:14px; font-weight:400; color:var(--text-muted);">---</div>
-            <div style="font-size:10px; color:var(--text-muted);">...</div>
-        </div>
-    </div>
-</div>
 <!-- ===== 明势量化持仓 ===== -->
 <div class="card mb-3" style="border-left:3px solid var(--gold);">
     <div class="card-body p-0">
-        <div style="padding:10px 16px; border-bottom:0.5px solid var(--border-color); display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.04); background:rgba(255,255,255,0.03);">
+        <div style="padding:10px 16px; border-bottom:0.5px solid var(--border-color); display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.04); background:rgba(255,255,255,0.03);">
             <span style="font-weight:600; font-size:15px; color:var(--text-primary);">🤖 明势量化持仓</span>
-            <span style="font-size:10px; padding:1px 6px; border-radius:4px; background:var(--gold-light); color:var(--gold); border:0.5px solid var(--gold-border);">策略推荐</span>
+            <span style="font-size:10px; padding:1px 6px; border-radius:4px; background:var(--gold-light); color:var(--gold); border:0.5px solid var(--gold-border);">策略信号</span>
+            {% if strategy_positions and strategy_positions[0].created_at %}
+            <span style="font-size:10px; color:var(--text-muted); margin-left:auto;">🔄 {{ strategy_positions[0].created_at[:16] }}</span>
+            {% endif %}
         </div>
         <table class="table">
             <thead>
                 <tr>
-                    <th>股票</th><th>代码</th><th>数量</th><th>买入日</th><th>买入价</th>
-                    <th>当前价</th><th>卖出日</th><th>卖出价</th>
+                    <th>股票</th><th>代码</th><th>数量</th><th>入选日</th><th>入选价</th>
+                    <th>当前价</th><th>调出日</th><th>调出价</th>
                     <th>持仓</th><th>收益率</th><th>盈亏金额</th>
                 </tr>
             </thead>
@@ -149,8 +131,8 @@
         <table class="table">
             <thead>
                 <tr>
-                    <th>股票</th><th>代码</th><th>数量</th><th>买入日</th><th>买入价</th>
-                    <th>当前价</th><th>卖出日</th><th>卖出价</th>
+                    <th>股票</th><th>代码</th><th>数量</th><th>入选日</th><th>入选价</th>
+                    <th>当前价</th><th>调出日</th><th>调出价</th>
                     <th>持仓</th><th>收益率</th><th>盈亏金额</th><th>操作</th>
                 </tr>
             </thead>
@@ -204,11 +186,11 @@
         </div>
         <div class="row g-1" style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">
             <div class="col-3">股票</div>
-            <div class="col-2">买入日</div>
-            <div class="col-2">买入价</div>
+            <div class="col-2">入选日</div>
+            <div class="col-2">入选价</div>
             <div class="col-1">股数</div>
-            <div class="col-2">卖出日</div>
-            <div class="col-2">卖出价</div>
+            <div class="col-2">调出日</div>
+            <div class="col-2">调出价</div>
         </div>
         <div class="row g-2">
             <div class="col-3 stock-search-wrap">
@@ -218,7 +200,7 @@
                 <div class="stock-dropdown" id="stock_dropdown"></div>
             </div>
             <div class="col-2"><input type="date" id="m_date" class="form-control" style="font-size:12px; padding:7px;"></div>
-            <div class="col-2"><input type="number" id="m_price" class="form-control" placeholder="买入价" step="0.01" style="font-size:12px; padding:7px;"></div>
+            <div class="col-2"><input type="number" id="m_price" class="form-control" placeholder="入选价" step="0.01" style="font-size:12px; padding:7px;"></div>
             <div class="col-1"><input type="number" id="m_qty" class="form-control" placeholder="股数" value="100" style="font-size:12px; padding:7px;"></div>
             <div class="col-2"><input type="date" id="m_sell_date" class="form-control" style="font-size:12px; padding:7px;"></div>
             <div class="col-2"><input type="number" id="m_sell_price" class="form-control" placeholder="卖出价" step="0.01" style="font-size:12px; padding:7px;"></div>
@@ -356,17 +338,20 @@ document.addEventListener('DOMContentLoaded', function() {
     var e=document.getElementById('m_date');
     if(e) e.value=new Date().toISOString().split('T')[0];
 
-    // Auto-refresh prices on page load (refresh once)
-    var lastRefresh = localStorage.getItem('quant_price_refresh');
-    var now = Date.now();
-    if (!lastRefresh || (now - parseInt(lastRefresh)) > 300000) {  // 5 min cooldown
-        fetch('/api/refresh_prices',{method:'POST'}).then(r=>r.json()).then(d=>{
+    // Auto-refresh prices - 交易时段实时刷新
+    function isTradingHours() {
+        var h = new Date().getHours(), m = new Date().getMinutes();
+        var t = h * 100 + m;
+        return (t >= 930 && t <= 1130) || (t >= 1300 && t <= 1500);
+    }
+    var refreshInterval = isTradingHours() ? 60000 : 300000; // 交易时段每分钟, 否则5分钟
+    setInterval(function() {
+        fetch('/api/refresh_prices',{method:'POST'}).then(function(r){return r.json()}).then(function(d){
             if(d.status==='ok' && d.updated > 0) {
-                localStorage.setItem('quant_price_refresh', String(now));
                 location.reload();
             }
         }).catch(function(){});
-    }
+    }, refreshInterval);
 });
 </script><script>
 // 验证日期是否为交易日（非周末）

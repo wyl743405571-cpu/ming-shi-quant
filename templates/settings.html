@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}推送配置 - 明势量化{% endblock %}
+{% block title %}个人设置 - 明势量化{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 style="font-size:18px; margin:0;">📱 推送配置</h3>
+    <h3 style="font-size:18px; margin:0;">⚙️ 个人设置</h3>
     <div>
         {% if trial_valid %}
             <span class="badge" style="background:#ffd70022; color:var(--gold);">免费试用中</span>
@@ -16,203 +16,45 @@
     <div class="col-lg-7">
         <div class="card">
             <div class="card-body">
-                <h5 class="card-title">推送设置</h5>
-                <p style="font-size:13px; color:var(--text-muted); margin-bottom:20px;">
-                    配置后每日接收选股信号和策略提醒，无需盯盘。
-                    {% if not user.is_paid %}
-                    <span style="color:var(--gold);">试用期内免费推送。</span>
-                    {% endif %}
-                </p>
-                <form method="POST">
-                    <div class="mb-3">
-                        <label class="form-label">推送方式</label>
-                        <select name="push_method" class="form-control">
-                            <option value="feishu" {% if push and push.push_method == 'feishu' %}selected{% endif %}>飞书 Webhook</option>
-                            <option value="wxpusher" {% if push and push.push_method == 'wxpusher' %}selected{% endif %}>微信（WxPusher）</option>
-                        </select>
-                        <div class="form-text">
-                            {% if trial_valid %}
-                            <a href="#" style="color:var(--gold);">加入推送体验群</a> · 
-                            {% endif %}
-                            <a href="#" style="color:var(--gold);">查看配置教程</a>
-                        </div>
+                <h5 class="card-title">账号信息</h5>
+                <div style="font-size:13px; line-height:2; color:var(--text-secondary);">
+                    <div><span style="color:var(--text-muted);">用户名：</span>{{ user.username }}</div>
+                    <div><span style="color:var(--text-muted);">注册时间：</span>{{ user.register_date }}</div>
+                    <div><span style="color:var(--text-muted);">试用到期：</span>{{ user.trial_end }}</div>
+                    <div><span style="color:var(--text-muted);">状态：</span>
+                        {% if user.is_paid %}<span style="color:var(--green-down);">付费用户</span>
+                        {% elif trial_valid %}<span style="color:var(--gold);">试用期</span>
+                        {% else %}<span style="color:var(--red-up);">已过期</span>{% endif %}
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Webhook 地址</label>
-                        <div style="display:flex; gap:6px; align-items:start;">
-                            <input type="url" name="feishu_webhook" class="form-control" id="wh_input"
-                                   placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
-                                   value="{{ push.feishu_webhook if push else '' }}"
-                                   {% if push and push.feishu_webhook %}disabled style="opacity:0.6;"{% endif %}>
-                            {% if push and push.feishu_webhook %}
-                            <span style="white-space:nowrap; font-size:12px; color:var(--green-down); line-height:36px;">✅ 已配置</span>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" style="line-height:24px;" onclick="reconfig()">重新配置</button>
-                            {% endif %}
-                        </div>
-                        <div class="form-text">
-                            在飞书群中添加机器人 → 复制 Webhook 地址粘贴到此处
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">推送内容</label>
-                        <div class="d-flex flex-column gap-2" style="margin-top:6px;">
-                            <label class="d-flex align-items-center gap-2" style="font-size:13px; color:var(--text-secondary);">
-                                <input type="checkbox" name="push_morning" value="1" 
-                                    {% if not push or push.push_morning %}checked{% endif %}>
-                                每日早报（09:15）- 隔夜消息 + 宏观信号池
-                            </label>
-                            <label class="d-flex align-items-center gap-2" style="font-size:13px; color:var(--text-secondary);">
-                                <input type="checkbox" name="push_buy_signal" value="1" 
-                                    {% if not push or push.push_buy_signal %}checked{% endif %}>
-                                买入信号（15:30）- 候选股票推送
-                            </label>
-                            <label class="d-flex align-items-center gap-2" style="font-size:13px; color:var(--text-secondary);">
-                                <input type="checkbox" name="push_sell_signal" value="1" 
-                                    {% if not push or push.push_sell_signal %}checked{% endif %}>
-                                卖出信号（盘中/盘后）- 止盈止损提醒
-                            </label>
-                            <label class="d-flex align-items-center gap-2" style="font-size:13px; color:var(--text-secondary);">
-                                <input type="checkbox" name="push_alert" value="1" 
-                                    {% if not push or push.push_alert %}checked{% endif %}>
-                                紧急提醒 - 止损/止盈/大盘异动
-                            </label>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-gold">保存配置</button>
-                    {% if msg %}<span style="margin-left:12px; font-size:13px; color:var(--green-down);">{{ msg }}</span>{% endif %}
-                </form>
+                </div>
             </div>
         </div>
     </div>
+
+    <!-- 右栏：快捷导航 -->
     <div class="col-lg-5">
-        <div class="card h-100">
+        <div class="card">
             <div class="card-body">
-                <h5 class="card-title">推送示例</h5>
-                <div style="background:var(--bg-primary); border-radius:8px; padding:12px; font-size:12px; line-height:1.6; margin-bottom:16px;">
-                    <div style="color:var(--gold); margin-bottom:4px;">📊 明势量化 · 早报 {{ now.strftime('%m-%d') }}</div>
-                    <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:6px;">
-                        <span>09:15 推送</span>
-                        <span>📬 已送达</span>
-                    </div>
-                    <div style="color:var(--text-muted);">隔夜消息：无明显重大消息</div>
-                    <div style="color:var(--text-muted); margin-top:6px;">回测统计：</div>
-                    <div style="color:var(--text-muted); font-size:11px;">{{ bt.total_trades }}笔交易 · {{ bt.wins }}盈{{ bt.total_trades-bt.wins }}亏 · 胜率{{ bt.win_rate }}%</div>
-                    <div style="color:var(--text-muted); font-size:11px;">总收益 {{ bt.return_pct }}% · 最大回撤 {{ bt.max_drawdown }}%</div>
-                    <div style="margin-top:6px; font-size:11px; color:var(--text-muted);">
-                        策略运行中 · 下次调仓：{{ strategy_pool[0].buy_date if strategy_pool else '待定' }}
-                    </div>
+                <h5 class="card-title" style="margin-bottom:12px;">📌 快捷入口</h5>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    <a href="/push" class="btn btn-outline-secondary" style="font-size:13px; text-align:left;">📱 配置信号推送</a>
+                    <a href="/signals" class="btn btn-outline-secondary" style="font-size:13px; text-align:left;">📊 查看策略信号池</a>
+                    <a href="/portfolio" class="btn btn-outline-secondary" style="font-size:13px; text-align:left;">💼 模拟持仓对比</a>
+                    <a href="/feedback" class="btn btn-outline-secondary" style="font-size:13px; text-align:left;">💬 建议反馈</a>
                 </div>
+            </div>
+        </div>
 
-                <div style="background:var(--bg-primary); border-radius:8px; padding:12px; font-size:12px; line-height:1.6; margin-bottom:16px;">
-                    <div style="display:flex; justify-content:space-between;">
-                        <div style="color:var(--gold); margin-bottom:4px;">📈 买入信号</div>
-                        <span style="font-size:11px; color:var(--text-muted);">15:30 推送</span>
-                    </div>
-                    {% if strategy_pool %}
-                    {% for s in strategy_pool %}
-                    <div style="margin-top:{% if loop.index0 > 0 %}6{% else %}4{% endif %}px;">
-                        <div style="color:var(--text-primary); font-weight:500;">{{ s.code }} {{ s.name }}</div>
-                        <div style="display:flex; gap:12px; font-size:11px; color:var(--text-muted);">
-                            <span>买入价：<span style="color:var(--text-primary);">¥{{ "%.2f"|format(s.buy_price) }}</span></span>
-                            <span>数量：<span style="color:var(--text-primary);">{{ s.quantity }}股</span></span>
-                        </div>
-                    </div>
-                    {% endfor %}
-                    {% else %}
-                    <div style="margin-top:4px; color:var(--text-muted); font-size:11px;">当前无持仓，等待下次调仓</div>
-                    {% endif %}
-                </div>
-
-                <div style="background:var(--bg-primary); border-radius:8px; padding:12px; font-size:12px; line-height:1.6;">
-                    <div style="display:flex; justify-content:space-between;">
-                        <div style="color:var(--gold); margin-bottom:4px;">📉 卖出信号</div>
-                        <span style="font-size:11px; color:var(--red-up);">盘后</span>
-                    </div>
-                    {% if strategy_pool %}
-                    <div style="margin-top:4px;">
-                        <div style="color:var(--text-muted); font-size:11px;">最新持仓运行中，暂无可卖出信号</div>
-                        <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">
-                            调仓机制：{{ bt.strategy_params[:30] }}...
-                        </div>
-                    </div>
-                    {% else %}
-                    <div style="margin-top:4px; color:var(--text-muted); font-size:11px;">暂无持仓，无需卖出</div>
-                    {% endif %}
+        <div class="card mt-3">
+            <div class="card-body">
+                <div style="font-size:12px; line-height:1.6; color:var(--text-muted); padding:8px;">
+                    <div style="color:var(--gold); margin-bottom:6px;">📊 回测统计</div>
+                    <div>{{ bt.total_trades }}笔交易 · {{ bt.wins }}盈{{ bt.total_trades-bt.wins }}亏 · 胜率{{ bt.win_rate }}%</div>
+                    <div>总收益 +{{ bt.return_pct }}% · 最大回撤 {{ bt.max_drawdown }}%</div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="card mt-3">
-    <div class="card-body">
-        <h5 class="card-title">配置教程</h5>
-        <div class="row g-3">
-            <div class="col-md-4">
-                <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center;">
-                    <div style="color:var(--gold); font-size:20px; font-weight:600; margin-bottom:4px;">1</div>
-                    <div style="font-size:13px; color:var(--text-secondary);">创建飞书群</div>
-                    <div style="font-size:11px; color:var(--text-muted);">在飞书新建或选择已有群聊</div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center;">
-                    <div style="color:var(--gold); font-size:20px; font-weight:600; margin-bottom:4px;">2</div>
-                    <div style="font-size:13px; color:var(--text-secondary);">添加机器人</div>
-                    <div style="font-size:11px; color:var(--text-muted);">设置 → 群机器人 → 添加自定义机器人</div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center;">
-                    <div style="color:var(--gold); font-size:20px; font-weight:600; margin-bottom:4px;">3</div>
-                    <div style="font-size:13px; color:var(--text-secondary);">复制Webhook</div>
-                    <div style="font-size:11px; color:var(--text-muted);">粘贴到上方输入框，保存即可</div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ===== 策略推荐股票池 ===== -->
-<div class="card mt-3">
-    <div class="card-body">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h5 class="card-title" style="margin:0;">📊 策略推荐股票池</h5>
-            <span style="font-size:11px; color:var(--gold);">每10个交易日更新一次</span>
-        </div>
-        <div style="background:rgba(255,255,255,0.03); border-radius:8px; padding:12px;">
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
-                {% if strategy_pool %}
-                {% for s in strategy_pool %}
-                <div style="border:0.5px solid var(--gold-border); border-radius:6px; padding:10px; text-align:center;">
-                    <div style="font-size:15px; font-weight:600; color:var(--gold);">{{ s.name }}</div>
-                    <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">{{ s.code }}</div>
-                    <div style="font-size:11px; color:var(--text-secondary); margin-top:4px;">
-                        {% if s.buy_price %}买入价 {{ "%.2f"|format(s.buy_price) }}{% endif %}
-                        {% if s.current_price %} · 现价 {{ "%.2f"|format(s.current_price) }}{% endif %}
-                    </div>
-                    <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">{{ s.quantity }}股</div>
-                </div>
-                {% endfor %}
-                {% else %}
-                <div style="grid-column: span 3; text-align:center; padding:20px; color:var(--text-muted);">
-                    <div>暂无可推荐股票</div>
-                    <div style="font-size:11px; margin-top:4px;">今日无满足条件的股票，建议空仓等待</div>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-function reconfig() {
-    var inp = document.getElementById('wh_input');
-    inp.disabled = false;
-    inp.style.opacity = '1';
-    inp.focus();
-}
-</script>
 {% endblock %}
