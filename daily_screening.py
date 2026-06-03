@@ -308,7 +308,7 @@ def update_watch_pool(all_screened, top_codes, today_str):
         
         conn.execute(
             "INSERT INTO watch_pool (date, stock_code, stock_name, news_title, ma_status, score) VALUES (?, ?, ?, ?, ?, ?)",
-            (today_str, s['code'], s['name'], news_title[:60], status, s.get('score', 0))
+            (today_str, s['code'], s['name'], news_title[:50] + f' [🔍]({news_url})' if news_url else news_title[:60], status, s.get('score', 0))
         )
         added += 1
     
@@ -344,7 +344,7 @@ def build_push_message(top_stocks, total_screened, today_str, next_trade_date):
             tag = f' {news_tag}' if news_tag else ''
             lines.append(f'  {i}.{tag} {s["name"]}（{s["code"]}）· 评分 {s["score"]}· ¥{s["price"]}')
             if news_title:
-                src = f' 🔍{news_url}' if news_url else ''
+                src = f' [🔍]({news_url})' if news_url else ''
                 lines.append(f'     📰 {news_title}{src}')
             lines.append(f'')
     else:
