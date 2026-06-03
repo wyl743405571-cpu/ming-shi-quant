@@ -114,6 +114,7 @@ python backtest_engine.py
 ## 📁 项目结构
 
 ```
+├── DEVELOPMENT_MANUAL.md     # 开发手册（架构/流程/PDCA/迭代）
 ├── app.py                   # Flask Web 应用（含用户系统、信号展示、飞书推送）
 ├── backtest_engine.py       # 回测引擎 v2.0（20天/Top5）
 ├── backtest_engine_v4.py    # 回测引擎 v1.3（10天/Top3，旧版参考）
