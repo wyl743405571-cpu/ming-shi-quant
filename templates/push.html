@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}信号推送 - 明势量化{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 style="font-size:18px; margin:0;">📱 信号推送配置</h3>
+    <div>
+        {% if trial_valid %}
+            <span class="badge" style="background:#ffd70022; color:var(--gold);">免费试用中</span>
+        {% else %}
+            <span class="badge bg-warning">试用已到期</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 自动化流程介绍 -->
+<div class="card mb-4" style="border-color:var(--gold-border);">
+    <div class="card-body">
+        <div style="font-size:13px; font-weight:500; color:var(--gold); margin-bottom:12px;">🤖 一人公司 · 策略闭环（PDCA）</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:12px; font-size:12px;">
+            <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center; border-bottom:2px solid #64b4ff;">
+                <div style="font-size:20px; margin-bottom:4px;">⚙️</div>
+                <div style="color:var(--gold); font-weight:500;">D · 每日执行</div>
+                <div style="color:var(--text-muted); font-size:10px; margin-top:2px;">9:30-11:30 · 13:00-15:00<br>每分钟盯盘+预警<br>收盘选股+🔥新闻标签<br>止盈止损+复盘推送</div>
+            </div>
+            <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center; border-bottom:2px solid var(--gold);">
+                <div style="font-size:20px; margin-bottom:4px;">📊</div>
+                <div style="color:var(--gold); font-weight:500;">C · 每周检查</div>
+                <div style="color:var(--text-muted); font-size:10px; margin-top:2px;">信号池健康检查<br>🔥双重确认 vs 📊纯量化<br>关注池升级率跟踪<br>为调优积累数据</div>
+            </div>
+            <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center; border-bottom:2px solid #ff4400;">
+                <div style="font-size:20px; margin-bottom:4px;">🔄</div>
+                <div style="color:var(--gold); font-weight:500;">A · 定期调优</div>
+                <div style="color:var(--text-muted); font-size:10px; margin-top:2px;">每20天调仓同步调参<br>因子权重·止盈阈值<br>新闻规则·评分算法<br>数据驱动持续进化</div>
+            </div>
+            <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center;">
+                <div style="font-size:20px; margin-bottom:4px;">🔥</div>
+                <div style="color:var(--gold); font-weight:500;">双重确认</div>
+                <div style="color:var(--text-muted); font-size:10px; margin-top:2px;">量价达标还不够<br>利好事件来加码<br>🔥标签信号更可信<br>📊纯量化做基准</div>
+            </div>
+            <div style="background:var(--bg-primary); border-radius:8px; padding:12px; text-align:center;">
+                <div style="font-size:20px; margin-bottom:4px;">📬</div>
+                <div style="color:var(--gold); font-weight:500;">08:30 / 15:40</div>
+                <div style="color:var(--text-muted); font-size:10px; margin-top:2px;">🌙 早报含隔夜美股<br>   +事件关注+持仓预警<br>📊 复盘含操作明细<br>   +信号分类+大盘状态</div>
+            </div>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:10px; text-align:center;">
+            🤖 你不需要打开网页——服务器全自动跑，异常直接推手机。你要做的只是每周瞄一眼数据，20天看一眼参数。
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- 左栏：推送配置 -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">推送设置</h5>
+                <p style="font-size:13px; color:var(--text-muted); margin-bottom:20px;">
+                    配置后每日接收选股信号和策略提醒，无需盯盘。
+                    {% if not user.is_paid %}
+                    <span style="color:var(--gold);">试用期内免费推送。</span>
+                    {% endif %}
+                </p>
+                <form method="POST" action="/push">
+                    <div class="mb-3">
+                        <label class="form-label">推送方式</label>
+                        <select name="push_method" class="form-control">
+                            <option value="feishu" {% if push and push.push_method == 'feishu' %}selected{% endif %}>飞书 Webhook</option>
+                            <option value="wecom" {% if push and push.push_method == 'wecom' %}selected{% endif %} {% if not push or push.push_method != 'wecom' %}{% endif %}>企业微信 Webhook</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">飞书 Webhook</label>
+                        <input type="text" name="webhook_url" class="form-control"
+                               value="{{ push.feishu_webhook if push else '' }}"
+                               placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/xxx">
+                        {% if push and push.feishu_webhook %}
+                        <div class="form-text" style="color:var(--green-down);">✅ 已配置</div>
+                        {% else %}
+                        <div class="form-text">飞书机器人 Webhook 地址</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">企业微信 Webhook</label>
+                        <input type="text" name="wecom_url" class="form-control"
+                               value="{{ push.wecom_webhook if push else '' }}"
+                               placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx">
+                        {% if push and push.wecom_webhook %}
+                        <div class="form-text" style="color:var(--green-down);">✅ 已配置</div>
+                        {% else %}
+                        <div class="form-text">企业微信群机器人 Webhook 地址</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">推送内容</label>
+                        <div style="display:flex; flex-direction:column; gap:6px; font-size:13px;">
+                            <label><input type="checkbox" name="push_morning" value="1" {% if push and push.push_morning %}checked{% endif %}> 早报（08:30）- 昨日选股回顾</label>
+                            <label><input type="checkbox" name="push_signal" value="1" {% if push and push.push_signal %}checked{% endif %}> 盘后处理（15:35）- 信号推送</label>
+                            <label><input type="checkbox" name="push_alert" value="1" {% if push and push.push_alert %}checked{% endif %}> 盘中预警（交易时段）- 持仓接近止盈/止损线即时提醒 🔔</label>
+                            <label><input type="checkbox" name="push_weekly" value="1" {% if push and push.push_weekly %}checked{% endif %}> 周报（周五20:00）- 本周盈亏总结</label>
+                            <hr style="border-color:var(--border-color); margin:6px 0;">
+                            <label><input type="checkbox" name="follow_strategy" value="1" {% if push and push.follow_strategy %}checked{% endif %}> 同步策略操作 🚀 — 模拟盘的调仓、止盈止损自动映射到我的持仓（免手动操作）</label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-gold w-100">保存配置</button>
+                </form>
+                {% if msg %}
+                <div style="margin-top:12px; padding:8px 12px; background:var(--gold-light); border-radius:6px; font-size:13px; color:var(--gold); text-align:center;">
+                    {{ msg }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 右栏：配置教程 -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title" style="margin-bottom:16px;">📖 飞书机器人配置步骤</h5>
+                <div style="font-size:13px; line-height:1.8; color:var(--text-secondary);">
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 1：打开飞书</div>
+                        <div>在飞书桌面端或手机端登录你的账号。</div>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 2：创建机器人</div>
+                        <div>进入「设置」→「机器人」→「添加机器人」→ 选择「自定义机器人」</div>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 3：复制 Webhook</div>
+                        <div>创建完成后，复制 Webhook 地址（以 <code style="font-size:11px; color:var(--text-primary);">https://open.feishu.cn/open-apis/bot/v2/hook/</code> 开头）</div>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 4：粘贴保存</div>
+                        <div>将 Webhook 地址粘贴到左侧输入框，勾选想要接收的推送内容，保存即可。</div>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 5：等待推送</div>
+                        <div>每个交易日 08:30 和 15:35 自动推送信号到你的手机。</div>
+                    </div>
+                </div>
+
+                <hr style="border-color:var(--border-color); margin:16px 0;">
+
+                <h5 class="card-title" style="margin-bottom:16px;">📘 企业微信配置</h5>
+                <div style="font-size:13px; line-height:1.8; color:var(--text-secondary);">
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 1：打开企业微信</div>
+                        <div>进入企业微信群 → 群设置 → 群机器人 → 添加</div>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 2：复制 Webhook</div>
+                        <div>复制 Webhook 地址（以 <code style="font-size:11px; color:var(--text-primary);">https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=</code> 开头）</div>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <div style="color:var(--gold); font-weight:500; margin-bottom:4px;">步骤 3：粘贴保存</div>
+                        <div>粘贴到左侧输入框，推送方式选择「企业微信 Webhook」即可。</div>
+                    </div>
+                </div>
+
+                <div style="margin-top:16px; padding:12px; background:rgba(255,215,0,0.05); border-radius:6px; border:0.5px solid var(--gold-border); font-size:12px; color:var(--text-muted);">
+                    💡 飞书下载：<a href="https://www.feishu.cn/download" target="_blank" style="color:var(--gold);">feishu.cn/download</a><br>
+                    企业微信下载：<a href="https://work.weixin.qq.com/" target="_blank" style="color:var(--gold);">work.weixin.qq.com</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 推送示例 -->
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title" style="margin-bottom:12px;">📋 推送示例</h5>
+                <div style="background:var(--bg-primary); border-radius:8px; padding:12px; font-size:12px; line-height:1.6;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="color:var(--gold);">📊 明势量化 · 盘后处理</span>
+                        <span style="font-size:10px; color:var(--text-muted);">15:35 推送</span>
+                    </div>
+                    <div style="color:var(--text-primary); margin-bottom:4px;">🏆 今日信号 Top 5：</div>
+                    <div style="color:var(--text-secondary);">
+                        ⭐⭐⭐ 兴业银行 601166 · 评分 17.8<br>
+                        ⭐⭐ 陕西煤业 601225 · 评分 11.7<br>
+                        ⭐ 国投电力 600886 · 评分 9.2
+                    </div>
+                    <div style="margin-top:8px; color:var(--text-muted); border-top:0.5px solid var(--border-color); padding-top:6px;">
+                        💡 请在开盘后操作 · 仅供参考
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

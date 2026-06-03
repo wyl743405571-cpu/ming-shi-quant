@@ -180,11 +180,102 @@ def init_db():
         c.execute("ALTER TABLE user_push_settings ADD COLUMN push_sell_signal INTEGER DEFAULT 1")
     except:
         pass
+    # 企业微信 webhook 字段
+    try:
+        c.execute("ALTER TABLE user_push_settings ADD COLUMN wecom_webhook TEXT DEFAULT ''")
+    except:
+        pass
+    # push_weekly 字段
+    try:
+        c.execute("ALTER TABLE user_push_settings ADD COLUMN push_weekly INTEGER DEFAULT 1")
+    except:
+        pass
+    # push_alert 字段（盘中预警）
+    try:
+        c.execute("ALTER TABLE user_push_settings ADD COLUMN push_alert INTEGER DEFAULT 1")
+    except:
+        pass
+    # follow_strategy 字段（用户跟随）
+    try:
+        c.execute("ALTER TABLE user_push_settings ADD COLUMN follow_strategy INTEGER DEFAULT 0")
+    except:
+        pass
     # 股票字典表
     c.execute("""
     CREATE TABLE IF NOT EXISTS stock_list (
         code TEXT PRIMARY KEY,
         name TEXT NOT NULL
+    )
+    """)
+    # 信号池表（daily_screening 写入，每天更新）
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS signal_pool (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        stock_code TEXT NOT NULL,
+        stock_name TEXT DEFAULT '',
+        score REAL DEFAULT 0,
+        price REAL DEFAULT 0,
+        ma5 REAL DEFAULT 0,
+        ma10 REAL DEFAULT 0,
+        ma20 REAL DEFAULT 0,
+        vol_growth REAL DEFAULT 0,
+        rise_3d REAL DEFAULT 0,
+        news_tag TEXT DEFAULT '',   -- 🔥双重确认 / 📊纯量化 / 空
+        news_title TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+    # signal_pool 迁移（老表加 news 列）
+    try:
+        c.execute("ALTER TABLE signal_pool ADD COLUMN news_tag TEXT DEFAULT ''")
+    except: pass
+    try:
+        c.execute("ALTER TABLE signal_pool ADD COLUMN news_title TEXT DEFAULT ''")
+    except: pass
+    
+    # 事件关注池（有利好但未达标）
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS watch_pool (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        stock_code TEXT NOT NULL,
+        stock_name TEXT DEFAULT '',
+        news_title TEXT DEFAULT '',
+        news_detail TEXT DEFAULT '',
+        ma_status TEXT DEFAULT '',       -- "差1.2%突破MA20"
+        score REAL DEFAULT 0,
+        stage TEXT DEFAULT '观察',       -- 观察/关注/升级/失效
+        upgraded_at TEXT DEFAULT NULL,   -- 升级为正式信号的时间
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+    
+    # 新闻缓存（避免重复抓取）
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS news_cache (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        stock_code TEXT NOT NULL,
+        news_date TEXT NOT NULL,
+        title TEXT NOT NULL,
+        source TEXT DEFAULT '',
+        sentiment TEXT DEFAULT '中性',
+        fetched_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+    try:
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_news_stock_title ON news_cache(stock_code, title)")
+    except: pass
+    
+    # 策略日志（PDCA 数据源）
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS strategy_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        log_type TEXT NOT NULL,       -- screening/recap/rebalance/alert/tuning
+        content TEXT NOT NULL,
+        extra_data TEXT DEFAULT '{}',  -- JSON
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
     """)
     conn.commit()
@@ -256,9 +347,9 @@ def get_backtest_stats():
             'total_assets': round(INITIAL_CAPITAL + pnl, 2),
             'initial_capital': INITIAL_CAPITAL, 'return_pct': ret,
             'win_rate': wr, 'wins': wins, 'alpha': alpha, 'csi300': 20.65,
-            'strategy_params': 'MA5>10>20 + MA60 + 量增>7% + 0~10%涨幅 | Top3等权 | 10天调仓',
+            'strategy_params': 'MA5>10>20 + MA60 + 量增>7% + 0~10%涨幅 | Top5等权 | 20天调仓',
             'cost_note': '滑点千3 + 佣金万2.5 + 印花税千1',
-            'max_drawdown': 7.51,
+            'max_drawdown': 8.34,
             'trade_dates': trade_dates,
             'monthly_pnl': sorted_months,
             'total_cost_pct': total_cost_pct,
@@ -276,8 +367,17 @@ def get_backtest_stats():
 
 @app.context_processor
 def inject_backtest_stats():
+    notice = ""
+    try:
+        import os as _os
+        p = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "system_notice.txt")
+        if _os.path.exists(p):
+            with open(p, "r", encoding="utf-8") as f:
+                notice = f.read().strip()
+    except:
+        pass
     return {'bt': get_backtest_stats(), 'now': __import__('datetime').datetime.now(),
-            'is_trading_day': check_trading_day()}
+            'is_trading_day': check_trading_day(), 'system_notice': notice}
 def is_trial_valid(user):
     """检查用户是否在试用期内（或已付费）"""
     if user["is_paid"] and user["paid_until"]:
@@ -328,26 +428,45 @@ def require_admin(f):
 # ============ 路由 ============
 
 def get_strategy_pool():
-    """获取推荐股票池（最近3条，非交易日也显示）"""
+    """获取推荐股票池（按评分排序，显示Top 3）"""
     try:
         conn = get_db()
         rows = conn.execute(
-            "SELECT stock_code, stock_name, buy_date, buy_price, quantity, current_price "
-            "FROM strategy_positions ORDER BY id DESC LIMIT 3"
+            "SELECT stock_code, stock_name, buy_date, buy_price, quantity, current_price, created_at, note "
+            "FROM strategy_positions ORDER BY id ASC"
         ).fetchall()
         conn.close()
-        return [{"code":r["stock_code"],"name":r["stock_name"],"buy_date":r["buy_date"],
-                "buy_price":r["buy_price"],"quantity":r["quantity"],
-                "current_price":r["current_price"]} for r in rows]
+        from datetime import datetime as _dt, timedelta
+        pool = []
+        for r in rows:
+            utc_str = r["created_at"]
+            local_str = utc_str
+            if utc_str:
+                try:
+                    utc_dt = _dt.strptime(utc_str[:19], "%Y-%m-%d %H:%M:%S")
+                    cst_dt = utc_dt + timedelta(hours=8)
+                    local_str = cst_dt.strftime("%Y-%m-%d %H:%M")
+                except:
+                    local_str = utc_str[:16]
+            pool.append({"code":r["stock_code"],"name":r["stock_name"],"buy_date":r["buy_date"],
+                        "buy_price":r["buy_price"],"quantity":r["quantity"],
+                        "current_price":r["current_price"],
+                        "score": float(__import__("re").search(r"评分([\d.]+)", r["note"] or "").group(1)) if __import__("re").search(r"评分([\d.]+)", r["note"] or "") else None,
+                        "updated_at":local_str})
+        # 按评分降序取前3
+        pool.sort(key=lambda x: x["score"] or 0, reverse=True)
+        pool = pool[:3]
+        last_update = pool[0]["updated_at"] if pool else ""
+        return {"stocks": pool, "update_time": last_update}
     except:
-        return []
+        return {"stocks": [], "update_time": ""}
 
 
 @app.route("/")
 def index():
     if "user_id" in session:
         return redirect(url_for("dashboard"))
-    return render_template("index.html", strategy_pool=get_strategy_pool())
+    return render_template("index.html")
 
 
 @app.route("/sitemap.xml")
@@ -407,7 +526,7 @@ def register():
         elif len(password) < 6:
             error = "密码至少6位"
         else:
-            trial_end = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+            trial_end = (datetime.now() + timedelta(days=90)).strftime("%Y-%m-%d")
             pw_hash = generate_password_hash(password)
             conn = get_db()
             try:
@@ -417,7 +536,7 @@ def register():
                 )
                 conn.commit()
                 conn.close()
-                flash("注册成功！试用30天已开始。")
+                flash("注册成功！试用90天已开始。")
                 return redirect(url_for("login"))
             except sqlite3.IntegrityError:
                 error = "用户名已存在"
@@ -561,76 +680,41 @@ def dashboard():
                            days_left=days_left,
                            simulated_account=simulated_account,
                            equity_curve=equity_curve,
-                           recent_trades=recent_trades)
+                           recent_trades=recent_trades,
+                           trades=[dict(t) for t in trade_details])
 
 @app.route("/signals")
 @require_login
 def signals():
-    """每日信号与历史记录页面"""
+    """信号池 - 展示每日筛选结果（从 signal_pool）"""
     conn = get_db()
     user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
     trial_valid = is_trial_valid(user)
     
-    # 模块1: 当前策略持仓（strategy_positions）
-    import datetime as dt
-    today_str_sig = dt.datetime.now().strftime("%Y-%m-%d")
-    strategy_positions = conn.execute(
-        "SELECT * FROM strategy_positions ORDER BY id DESC"
-    ).fetchall()
-    # 非交易日过滤当天买入
-    if not check_trading_day():
-        strategy_positions = [sp for sp in strategy_positions if sp["buy_date"] != today_str_sig]
+    latest_date = conn.execute("SELECT MAX(date) FROM signal_pool").fetchone()[0]
+    pool_signals = []
+    if latest_date:
+        pool_signals = conn.execute(
+            "SELECT * FROM signal_pool WHERE date=? ORDER BY score DESC",
+            (latest_date,)
+        ).fetchall()
     
-    # 模块2: 今日选股信号（signals 表，最近3天）
-    recent_signals = conn.execute(
-        "SELECT * FROM signals ORDER BY date DESC LIMIT 50"
-    ).fetchall()
-    
-    # 模块3: 历史调仓记录（trade_records，分页显示30条）
-    page = request.args.get("page", 1, type=int)
-    per_page = 30
-    total_count = conn.execute("SELECT COUNT(*) as cnt FROM trade_records").fetchone()["cnt"]
-    total_pages = max(1, (total_count + per_page - 1) // per_page)
-    page = max(1, min(page, total_pages))
-    offset = (page - 1) * per_page
-    
-    trades = conn.execute(
-        "SELECT * FROM trade_records ORDER BY buy_date DESC LIMIT ? OFFSET ?",
-        (per_page, offset)
-    ).fetchall()
-    
-    # 按盈亏分组（仅当前页）
-    win_trades = [t for t in trades if t["profit_pct"] is not None and t["profit_pct"] > 0]
-    loss_trades = [t for t in trades if t["profit_pct"] is not None and t["profit_pct"] <= 0]
-    
-    # 计算持仓盈利
-    sp_with_pnl = []
-    for sp in strategy_positions:
-        d = dict(sp)
-        buy_p = sp["buy_price"] or 0
-        cur_p = sp["current_price"] or buy_p
-        qty = sp["quantity"] or 100
-        d["profit_pct"] = round((cur_p - buy_p) / buy_p * 100, 2) if buy_p > 0 else 0
-        d["profit_amount"] = round((cur_p - buy_p) * qty, 2)
-        # 持有天数
-        try:
-            d["hold_days"] = (dt.datetime.strptime(today_str_sig, "%Y-%m-%d") - dt.datetime.strptime(sp["buy_date"], "%Y-%m-%d")).days
-        except:
-            d["hold_days"] = 0
-        sp_with_pnl.append(d)
+    # 事件关注池
+    watch_date = conn.execute("SELECT MAX(date) FROM watch_pool").fetchone()[0]
+    watch_stocks = []
+    if watch_date:
+        watch_stocks = conn.execute(
+            "SELECT * FROM watch_pool WHERE date=? ORDER BY score DESC",
+            (watch_date,)
+        ).fetchall()
     
     conn.close()
     return render_template("signals.html",
-                           strategy_positions=sp_with_pnl,
-                           recent_signals=[dict(s) for s in recent_signals],
-                           win_trades=win_trades,
-                           loss_trades=loss_trades,
-                           total_win=len(win_trades),
-                           total_loss=len(loss_trades),
-                           total_trades=total_count,
-                           page=page, total_pages=total_pages)
-    conn.close()
-    return render_template("signals.html", signals=signas, trial_valid=trial_valid)
+                           user=user, trial_valid=trial_valid,
+                           pool_signals=[dict(s) for s in pool_signals],
+                           signal_date=latest_date,
+                           watch_stocks=[dict(s) for s in watch_stocks],
+                           watch_date=watch_date)
 
 @app.route("/api/signals")
 @require_login
@@ -947,6 +1031,13 @@ def portfolio():
     sp_with_days = []
     for sp in strategy_positions:
         d = dict(sp)
+        # UTC → CST (+8h)
+        if d.get("created_at"):
+            try:
+                utc_dt = dt.strptime(d["created_at"][:19], "%Y-%m-%d %H:%M:%S")
+                d["created_at"] = (utc_dt + dt.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
+            except:
+                d["created_at"] = d["created_at"][:16]
         sell = sp["sell_date"] if sp["sell_date"] else None
         d["hold_days"] = calc_hold_days(sp["buy_date"], sell)
         sp_with_days.append(d)
@@ -1249,6 +1340,48 @@ def settings():
                            user=user, trial_valid=trial_valid,
                            push=push_settings, msg=None,
                            strategy_pool=get_strategy_pool())
+
+
+@app.route("/push", methods=["GET", "POST"])
+@require_login
+def push_page():
+    """推送配置独立页"""
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+    trial_valid = is_trial_valid(user)
+    push_settings = conn.execute(
+        "SELECT * FROM user_push_settings WHERE user_id = ?", (session["user_id"],)
+    ).fetchone()
+    
+    if request.method == "POST":
+        webhook_url = request.form.get("webhook_url", "").strip()
+        wecom_url = request.form.get("wecom_url", "").strip()
+        push_morning = 1 if request.form.get("push_morning") else 0
+        push_signal = 1 if request.form.get("push_signal") else 0
+        push_alert = 1 if request.form.get("push_alert") else 0
+        push_weekly = 1 if request.form.get("push_weekly") else 0
+        follow_strategy = 1 if request.form.get("follow_strategy") else 0
+        push_method = request.form.get("push_method", "feishu")
+        
+        if push_settings:
+            conn.execute(
+                """UPDATE user_push_settings SET feishu_webhook=?, wecom_webhook=?, push_morning=?, push_buy_signal=?, push_signal=?, push_alert=?, push_weekly=?, follow_strategy=?, push_method=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?""",
+                (webhook_url, wecom_url, push_morning, push_signal, push_signal, push_alert, push_weekly, follow_strategy, push_method, session["user_id"])
+            )
+        else:
+            conn.execute(
+                """INSERT INTO user_push_settings (user_id, feishu_webhook, wecom_webhook, push_morning, push_buy_signal, push_signal, push_alert, push_weekly, follow_strategy, push_method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (session["user_id"], webhook_url, wecom_url, push_morning, push_signal, push_signal, push_alert, push_weekly, follow_strategy, push_method)
+            )
+        conn.commit()
+        conn.close()
+        return render_template("push.html", user=user, trial_valid=trial_valid,
+                               push=push_settings, msg="✅ 推送配置已保存")
+    
+    conn.close()
+    return render_template("push.html",
+                           user=user, trial_valid=trial_valid,
+                           push=push_settings, msg=None)
 
 
 # ============ 策略持仓管理（管理员） ============

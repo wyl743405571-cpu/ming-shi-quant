@@ -35,7 +35,7 @@
 │  daily_screening.py   → 选股+新闻标签  │
 │  realtime_monitor.py  → 盘中每分钟盯盘  │
 │  daily_monitor.py     → 盘后止盈止损+复盘│
-│  rebalance_20d.py     → 20天调仓换股   │
+│  rebalance_daily.py   → 动态调仓（10~30天）   │
 │  news_fetcher.py      → 新闻事件扫描    │
 └──────────────────┬───────────────────┘
                    │
@@ -71,8 +71,8 @@
 | 表名 | 用途 | 写入方 | 读取方 |
 |------|------|--------|--------|
 | `signal_pool` | 每日选股信号池（含新闻标签） | daily_screening | signals.html, push_manager |
-| `strategy_positions` | 策略模拟持仓 | rebalance_20d / daily_monitor | portfolio.html, realtime_monitor |
-| `trade_records` | 历史交易记录 | daily_monitor / rebalance_20d | dashboard.html, whitepaper |
+| `strategy_positions` | 策略模拟持仓 | rebalance_daily / daily_monitor | portfolio.html, realtime_monitor |
+| `trade_records` | 历史交易记录 | daily_monitor / rebalance_daily | dashboard.html, whitepaper |
 | `watch_pool` | 事件关注池（有利好未达标） | daily_screening | signals.html, push_manager |
 | `news_cache` | 新闻缓存（防重复抓取） | news_fetcher | daily_screening |
 | `strategy_log` | 策略决策日志（PDCA数据源） | 各脚本 | 策略分析 |
@@ -260,7 +260,7 @@ A（改进）→ 对比 🔥vs📊 胜率 → 调参（每20天）
 35 15 * * 1-5 daily_monitor.py     # 止盈止损+复盘
 
 # 调仓（20天触发由脚本内逻辑判断）
-40 15 * * 1-5 rebalance_20d.py
+40 15 * * 1-5 rebalance_daily.py
 
 # 推送
 30 8 * * 1-5 push_manager.py morning   # 盘前早报
@@ -287,7 +287,7 @@ A（改进）→ 对比 🔥vs📊 胜率 → 调参（每20天）
 | 信号池分离 | daily_screening → signal_pool | 不再直接写strategy_positions |
 | 盘中盯盘 | realtime_monitor.py 🆕 | 每分钟拉腾讯实时价 |
 | 盘后处理 | daily_monitor.py | 止盈/止损/超时执行 |
-| 20天调仓 | rebalance_20d.py 🆕 | 从信号池取Top5换仓 |
+| 动态调仓 | rebalance_daily.py 🆕 | 10~30天动态，评分驱动，加/减/换/等 |
 | 双推送 | push.py | 飞书+企业微信并行 |
 
 ### 9.2 v2.2 事件驱动要点
