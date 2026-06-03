@@ -5,7 +5,7 @@
 <!-- ===== 第一屏：Hero ===== -->
 <div class="row align-items-center" style="min-height: 70vh;">
     <div class="col-lg-7">
-        <div style="font-size:13px;color:var(--gold);margin-bottom:12px;letter-spacing:1px;">A 股量价策略 · 日线回测 · 月频调仓</div>
+        <div style="font-size:13px;color:var(--gold);margin-bottom:12px;letter-spacing:1px;">A 股量价策略 · 日线回测 · 低频调仓</div>
         <h1 style="font-size:40px;font-weight:700;line-height:1.15;color:#fff;margin-bottom:16px;">
             均线多头排列<br>
             <span style="color:var(--gold);">稳健型量化策略</span>
@@ -14,7 +14,7 @@
             不靠高频、不追热点。10 个月回测，<span style="color:#fff;font-weight:500;">{{ bt.return_pct }}%</span> 总收益，最大回撤仅 <span style="color:var(--green-down);font-weight:500;">{{ bt.max_drawdown }}%</span>。
         </p>
         <div class="d-flex gap-3 flex-wrap">
-            <a href="{{ url_for('register') }}" class="btn btn-gold px-4 py-2" style="font-size:14px;">免费试用 30 天</a>
+            <a href="{{ url_for('register') }}" class="btn btn-gold px-4 py-2" style="font-size:14px;">免费试用 90 天</a>
             <a href="{{ url_for('login') }}" class="btn btn-outline-secondary px-4 py-2" style="font-size:14px;">已有账号登录</a>
             <a href="{{ url_for('whitepaper') }}" class="btn btn-outline-secondary px-4 py-2" style="font-size:14px;">策略白皮书</a>
             <a href="{{ url_for('feedback') }}" class="btn btn-outline-secondary px-4 py-2" style="font-size:14px;">建议反馈</a>
@@ -23,7 +23,7 @@
     <div class="col-lg-5 mt-4 mt-lg-0">
         <div class="card p-4">
             <div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">
-                💰 模拟账户 · 2025-07 至 2026-05 · {{ bt.total_trades }}笔交易
+                💰 模拟账户 · 2024-01 至 2026-05 · {{ bt.total_trades }}笔交易
             </div>
             <div style="display:flex;align-items:baseline;gap:12px;">
                 <span style="font-size:40px;font-weight:700;color:var(--gold);line-height:1;">¥{{ "{:,.0f}".format(bt.total_assets) }}</span>
@@ -58,11 +58,43 @@
         <p style="font-size:13px;color:var(--text-muted);">规则透明 · 数据可溯 · 低频交易</p>
     </div>
 
+    <!-- 四大卖点 -->
+    <div style="margin-bottom:24px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:12px;">
+        <div style="padding:14px 16px; background:linear-gradient(135deg,rgba(255,215,0,0.08),rgba(255,68,0,0.03)); border-radius:10px; border:0.5px solid var(--gold-border);">
+            <div style="font-size:22px; margin-bottom:4px;">⚡</div>
+            <div style="color:var(--gold); font-weight:600; font-size:13px;">盘中自动预警</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                交易时段每分钟扫描持仓，接近止盈/止损线直接推送到手机。<br>你不盯，系统盯；出事了，手机响。
+            </div>
+        </div>
+        <div style="padding:14px 16px; background:linear-gradient(135deg,rgba(255,68,0,0.06),rgba(255,215,0,0.03)); border-radius:10px; border:0.5px solid var(--gold-border);">
+            <div style="font-size:22px; margin-bottom:4px;">🔥</div>
+            <div style="color:var(--gold); font-weight:600; font-size:13px;">双重确认信号</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                量价均线达标还不够，利好事件来加码。<br>🔥标签=量价+事件双保险，胜率更高。
+            </div>
+        </div>
+        <div style="padding:14px 16px; background:linear-gradient(135deg,rgba(100,255,150,0.06),rgba(255,215,0,0.03)); border-radius:10px; border:0.5px solid var(--gold-border);">
+            <div style="font-size:22px; margin-bottom:4px;">🤖</div>
+            <div style="color:var(--gold); font-weight:600; font-size:13px;">动态调仓+跟随</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                每天评估持仓健康度，10~30天动态决策。<br>模拟盘自动执行，用户仓可一键跟随。
+            </div>
+        </div>
+        <div style="padding:14px 16px; background:linear-gradient(135deg,rgba(100,180,255,0.06),rgba(255,215,0,0.03)); border-radius:10px; border:0.5px solid var(--gold-border);">
+            <div style="font-size:22px; margin-bottom:4px;">🔄</div>
+            <div style="color:var(--gold); font-weight:600; font-size:13px;">数据驱动迭代</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                每周检查信号表现，持续优化参数。<br>不靠感觉，数据说话，持续进化。
+            </div>
+        </div>
+    </div>
+
     <!-- 规则卡片 -->
     <div class="row g-3 mb-4">
         <div class="col-md-3 col-6">
             <div class="card p-3 h-100">
-                <div style="color:var(--gold);font-size:12px;font-weight:500;margin-bottom:6px;">📈 买入条件</div>
+                <div style="color:var(--gold);font-size:12px;font-weight:500;margin-bottom:6px;">📈 入选条件</div>
                 <div style="font-size:12px;color:var(--text-muted);line-height:1.8;">
                     MA5>MA10>MA20<br>
                     收盘在 MA60 上方<br>
@@ -73,7 +105,7 @@
         </div>
         <div class="col-md-3 col-6">
             <div class="card p-3 h-100">
-                <div style="color:var(--gold);font-size:12px;font-weight:500;margin-bottom:6px;">📉 卖出条件</div>
+                <div style="color:var(--gold);font-size:12px;font-weight:500;margin-bottom:6px;">📉 调出条件</div>
                 <div style="font-size:12px;color:var(--text-muted);line-height:1.8;">
                     调仓自动替换<br>
                     超时 30 天平仓<br>
@@ -105,44 +137,12 @@
         </div>
     </div>
 
-    <!-- 当前持仓 + 收益归因 -->
+    <!-- 收益归因 -->
     <div class="row g-3">
-        <div class="col-md-7">
-            <div class="card p-3 h-100">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                    <h3 style="font-size:15px;font-weight:600;margin:0;">
-                        <span style="color:var(--gold);">🎯</span> 当前策略持仓
-                    </h3>
-                    <span style="font-size:11px;color:var(--text-muted);">{{ bt.strategy_params[:30] }}...</span>
-                </div>
-                {% if strategy_pool %}
-                <div style="display:grid;grid-template-columns:repeat({{ [strategy_pool|length,3]|min }},1fr);gap:8px;">
-                    {% for s in strategy_pool %}
-                    <div style="border:0.5px solid var(--gold-border);border-radius:6px;padding:12px;text-align:center;">
-                        <div style="font-size:16px;font-weight:600;color:var(--gold);">{{ s.name }}</div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">{{ s.code }}</div>
-                        <div style="font-size:12px;color:var(--text-secondary);margin-top:6px;">
-                            {% if s.buy_price %}买 ¥{{ "%.2f"|format(s.buy_price) }}{% endif %}
-                            {% if s.current_price %} · 现 ¥{{ "%.2f"|format(s.current_price) }}{% endif %}
-                        </div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">{{ s.quantity }}股</div>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div style="text-align:center;padding:30px;color:var(--text-muted);font-size:13px;">
-                    暂无可推荐股票 · 等待下次选股
-                </div>
-                {% endif %}
-                <div style="font-size:11px;color:var(--text-muted);margin-top:10px;text-align:center;">
-                    登录后可查看完整回测记录和实时信号
-                </div>
-            </div>
-        </div>
-        <div class="col-md-5">
-            <div class="card p-3 h-100">
+        <div class="col-md-12">
+            <div class="card p-3">
                 <h3 style="font-size:15px;font-weight:600;margin:0 0 12px 0;">
-                    <span style="color:var(--gold);">🏦</span> 收益归因
+                    <span style="color:var(--gold);">🏦</span> 回测收益归因
                 </h3>
                 <div style="margin-bottom:12px;">
                     <div class="d-flex justify-content-between mb-1" style="font-size:13px;">
@@ -181,7 +181,7 @@
     <div style="max-width:500px;margin:0 auto;">
         <h2 style="font-size:20px;font-weight:600;color:#fff;margin-bottom:12px;">开始使用</h2>
         <p style="font-size:13px;color:var(--text-muted);margin-bottom:24px;">
-            注册即可查看完整回测数据、交易明细和当前持仓。所有功能免费试用 30 天。
+            注册即可查看完整回测数据、交易明细和当前持仓。所有功能免费试用 90 天。
         </p>
         <div class="d-flex justify-content-center gap-3 flex-wrap">
             <a href="{{ url_for('register') }}" class="btn btn-gold px-4 py-2" style="font-size:14px;">免费注册</a>
@@ -195,6 +195,16 @@
             </div>
         </div>
     </div>
+</div>
+
+<!-- ===== 底部免责声明 ===== -->
+<div style="margin:40px 0 20px;padding:20px;background:var(--bg-secondary);border-radius:8px;font-size:11px;color:var(--text-muted);line-height:1.8;">
+    <p><strong>免责声明：</strong></p>
+    <p>1. 本站所有内容（策略信号、回测数据、分析图表）仅供学习研究参考，<strong>不构成任何投资建议</strong>。</p>
+    <p>2. 历史回测数据基于2024-01至2026-05的A股核心105只标的的历史行情，回测结果不代表未来实际收益。</p>
+    <p>3. 任何人参考本平台的策略信号或数据进行实盘交易，盈亏自负，本平台不承担任何法律责任。</p>
+    <p>4. 投资有风险，入市需谨慎。单一量化策略不应作为投资决策的唯一依据。</p>
+    <p style="margin-top:8px;">© 2026 明势量化 · 个人量化研究项目 · <a href="{{ url_for('whitepaper') }}" style="color:var(--gold);">策略白皮书</a> · <a href="{{ url_for('feedback') }}" style="color:var(--gold);">建议反馈</a></p>
 </div>
 
 {% endblock %}

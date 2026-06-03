@@ -60,16 +60,93 @@
 
 <!-- 统计卡片行3（运营数据） -->
 <div class="row g-2 mb-4">
-    <div class="col-md-6 col-6">
+    <div class="col-md-3 col-6">
         <div class="card p-3 text-center">
-            <div style="font-size:12px;color:var(--text-muted);">已配推送用户</div>
+            <div style="font-size:12px;color:var(--text-muted);">已配推送</div>
             <div style="font-size:28px;font-weight:600;color:var(--text-primary);">{{ push_users }}</div>
         </div>
     </div>
-    <div class="col-md-6 col-6">
+    <div class="col-md-3 col-6">
         <div class="card p-3 text-center">
-            <div style="font-size:12px;color:var(--text-muted);">策略持仓数</div>
+            <div style="font-size:12px;color:var(--text-muted);">跟随策略</div>
+            <div style="font-size:28px;font-weight:600;color:#64b4ff;">{{ follow_users }}</div>
+            <div style="font-size:10px;color:var(--text-muted);">开启自动跟单</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">今日信号</div>
+            <div style="font-size:28px;font-weight:600;color:var(--gold);">{{ signal_count }}</div>
+            <div style="font-size:10px;color:var(--text-muted);">{{ signal_fire }}🔥 / {{ signal_quant }}📊</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">事件关注</div>
+            <div style="font-size:28px;font-weight:600;color:var(--gold);">{{ watch_count }}</div>
+            <div style="font-size:10px;color:var(--text-muted);">有利好未达标</div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计卡片行4（策略数据） -->
+<div class="row g-2 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">模拟持仓</div>
             <div style="font-size:28px;font-weight:600;color:var(--text-primary);">{{ strategy_count }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">今日操作</div>
+            <div style="font-size:28px;font-weight:600;color:#22cc55;">{{ today_trades }}</div>
+            <div style="font-size:10px;color:var(--text-muted);">trade_records</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">策略日志</div>
+            <div style="font-size:28px;font-weight:600;color:var(--text-primary);">{{ log_count }}</div>
+            <div style="font-size:10px;color:var(--text-muted);">策略决策记录</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">交易指令</div>
+            <div style="font-size:28px;font-weight:600;color:var(--text-primary);">{{ order_count }}</div>
+            <div style="font-size:10px;color:var(--text-muted);">trade_orders.json</div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计卡片行5（流量） -->
+<div class="row g-2 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">今日访问</div>
+            <div style="font-size:28px;font-weight:600;color:#64b4ff;">{{ today_views }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3 text-center">
+            <div style="font-size:12px;color:var(--text-muted);">累计访问</div>
+            <div style="font-size:28px;font-weight:600;color:var(--text-primary);">{{ total_views }}</div>
+        </div>
+    </div>
+    <div class="col-md-6 col-12">
+        <div class="card p-3">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">热门页面 TOP 5</div>
+            <div style="font-size:11px;">
+            {% for p in top_pages %}
+                <div class="d-flex justify-content-between" style="border-bottom:0.5px solid var(--border-color);padding:2px 0;">
+                    <span>{{ p.path }}</span>
+                    <span style="color:var(--gold);">{{ p.cnt }}次</span>
+                </div>
+            {% else %}
+                <div style="color:var(--text-muted);">暂无数据</div>
+            {% endfor %}
+            </div>
         </div>
     </div>
 </div>

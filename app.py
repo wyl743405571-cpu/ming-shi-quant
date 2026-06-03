@@ -6,7 +6,7 @@
 运行：python app.py（本地 http://localhost:5001）
 """
 
-import os
+import os, json
 import urllib.request
 import re
 import sqlite3
@@ -278,6 +278,16 @@ def init_db():
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
     """)
+    # 页面访问统计
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS page_views (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        path TEXT NOT NULL DEFAULT '/',
+        count INTEGER DEFAULT 1,
+        UNIQUE(date, path)
+    )
+    """)
     conn.commit()
     conn.close()
 
@@ -290,7 +300,24 @@ def get_db():
     return conn
 
 
-
+@app.before_request
+def track_page_view():
+    """简单的页面访问统计"""
+    if request.path.startswith('/static/') or request.path.startswith('/api/'):
+        return
+    try:
+        today = datetime.now().strftime('%Y-%m-%d')
+        path = request.path
+        conn = get_db()
+        conn.execute(
+            "INSERT INTO page_views (date, path, count) VALUES (?, ?, 1) "
+            "ON CONFLICT(date, path) DO UPDATE SET count = count + 1",
+            (today, path)
+        )
+        conn.commit()
+        conn.close()
+    except:
+        pass
 def get_backtest_stats():
     """获取回测统计数据（含交易日历、收益归因等）"""
     try:
@@ -937,10 +964,66 @@ def admin_stats():
         "SELECT COUNT(*) as cnt FROM user_push_settings"
     ).fetchone()["cnt"]
     
+    # 页面访问统计
+    today_views = conn.execute(
+        "SELECT SUM(count) as cnt FROM page_views WHERE date=?", (today,)
+    ).fetchone()["cnt"] or 0
+    total_views = conn.execute(
+        "SELECT SUM(count) as cnt FROM page_views"
+    ).fetchone()["cnt"] or 0
+    top_pages = conn.execute(
+        "SELECT path, SUM(count) as cnt FROM page_views GROUP BY path ORDER BY cnt DESC LIMIT 5"
+    ).fetchall()
+    
+    # 跟随策略人数
+    follow_users = conn.execute(
+        "SELECT COUNT(*) as cnt FROM user_push_settings WHERE follow_strategy=1"
+    ).fetchone()["cnt"]
+    
+    # 今日信号池
+    today_str2 = today
+    signal_count = 0
+    signal_fire = 0
+    signal_quant = 0
+    try:
+        ld = conn.execute("SELECT MAX(date) FROM signal_pool").fetchone()[0]
+        if ld:
+            signal_count = conn.execute("SELECT COUNT(*) FROM signal_pool WHERE date=?", (ld,)).fetchone()[0]
+            signal_fire = conn.execute("SELECT COUNT(*) FROM signal_pool WHERE date=? AND news_tag='🔥'", (ld,)).fetchone()[0]
+            signal_quant = signal_count - signal_fire
+    except: pass
+    
+    # 事件关注池
+    watch_count = 0
+    try:
+        wd = conn.execute("SELECT MAX(date) FROM watch_pool").fetchone()[0]
+        if wd:
+            watch_count = conn.execute("SELECT COUNT(*) FROM watch_pool WHERE date=?", (wd,)).fetchone()[0]
+    except: pass
+    
     # 策略持仓数
     strategy_count = conn.execute(
         "SELECT COUNT(*) as cnt FROM strategy_positions"
     ).fetchone()["cnt"]
+    
+    # 今日交易记录
+    today_trades = conn.execute(
+        "SELECT COUNT(*) as cnt FROM trade_records WHERE sell_date=?", (today,)
+    ).fetchone()["cnt"]
+    
+    # 策略日志
+    log_count = conn.execute(
+        "SELECT COUNT(*) as cnt FROM strategy_log"
+    ).fetchone()["cnt"]
+    
+    # 交易指令文件
+    order_count = 0
+    try:
+        if os.path.exists('/var/www/quant_platform/trade_orders.json'):
+            with open('/var/www/quant_platform/trade_orders.json') as f:
+                od = json.load(f)
+                order_count = len(od.get('orders', []))
+    except: pass
     
     # 最新反馈
     recent_feedback = conn.execute("""
@@ -963,7 +1046,18 @@ def admin_stats():
                            daily_regs=[dict(r) for r in daily_regs],
                            recent_users=recent_users,
                            push_users=push_users,
+                           follow_users=follow_users,
+                           signal_count=signal_count,
+                           signal_fire=signal_fire,
+                           signal_quant=signal_quant,
+                           watch_count=watch_count,
                            strategy_count=strategy_count,
+                           today_trades=today_trades,
+                           log_count=log_count,
+                           order_count=order_count,
+                           today_views=today_views,
+                           total_views=total_views,
+                           top_pages=[dict(r) for r in top_pages],
                            recent_feedback=[dict(r) for r in recent_feedback])
 
 # ============ 管理端：生成选股信号（手动触发，实际应设定时任务）============
